@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-convogpt}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-convogpt}
+      POSTGRES_DB: ${POSTGRES_DB:-convogpt}
+    ports:
+      # Loopback only: never expose Postgres to the LAN
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-convogpt} -d ${POSTGRES_DB:-convogpt}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Full-stack services (used for prod-like runs: `docker compose --profile full up`)
+  backend:
+    profiles: ["full"]
+    build: ./backend
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-convogpt}:${POSTGRES_PASSWORD:-convogpt}@db:5432/${POSTGRES_DB:-convogpt}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  frontend:
+    profiles: ["full"]
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  pgdata:
