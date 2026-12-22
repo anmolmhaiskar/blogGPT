@@ -12,13 +12,31 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from app.agent.graph import Agent
+from app.blog.runner import BlogRunner
 from app.core.errors import ServiceUnavailableError
 from app.db.repositories.base import ConversationRepository
+from app.db.repositories.blog_base import BlogRepository
+from app.storage.media import MediaStorage
 
 
 def get_repository(request: Request) -> ConversationRepository:
     repo: ConversationRepository = request.app.state.repository
     return repo
+
+
+def get_blog_repository(request: Request) -> BlogRepository:
+    repo: BlogRepository = request.app.state.blog_repository
+    return repo
+
+
+def get_media(request: Request) -> MediaStorage:
+    media: MediaStorage = request.app.state.media
+    return media
+
+
+def get_blog_runner(request: Request) -> BlogRunner:
+    runner: BlogRunner = request.app.state.blog_runner
+    return runner
 
 
 def get_agent(request: Request) -> Agent:
@@ -30,3 +48,6 @@ def get_agent(request: Request) -> Agent:
 
 RepositoryDep = Annotated[ConversationRepository, Depends(get_repository)]
 AgentDep = Annotated[Agent, Depends(get_agent)]
+BlogRepositoryDep = Annotated[BlogRepository, Depends(get_blog_repository)]
+MediaDep = Annotated[MediaStorage, Depends(get_media)]
+BlogRunnerDep = Annotated[BlogRunner, Depends(get_blog_runner)]

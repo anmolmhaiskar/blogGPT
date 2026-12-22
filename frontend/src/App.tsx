@@ -1,86 +1,24 @@
-import { useState } from 'react';
-import ChatWindow from './components/ChatWindow';
-import { PlusIcon, SidebarIcon } from './components/icons';
-import Sidebar from './components/Sidebar';
-import { useChat } from './hooks/useChat';
+import { useEffect, useState } from 'react';
+import BlogsApp from './components/blog/BlogsApp';
+import ChatApp from './components/ChatApp';
+import type { Mode } from './components/ModeSwitch';
 
+const modeFromHash = (): Mode => (window.location.hash === '#blogs' ? 'blogs' : 'chat');
+
+/** Two tools in one app: Chat and the Blog writer. The URL hash (#blogs) keeps the choice. */
 export default function App() {
-  const chat = useChat();
-  const [open, setOpen] = useState(() => window.innerWidth >= 768);
+  const [mode, setMode] = useState<Mode>(modeFromHash);
 
-  // On mobile, picking a chat should reveal the conversation.
-  const closeOnMobile = () => {
-    if (window.innerWidth < 768) setOpen(false);
+  useEffect(() => {
+    const onHash = () => setMode(modeFromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  const change = (next: Mode) => {
+    window.location.hash = next === 'blogs' ? 'blogs' : '';
+    setMode(next);
   };
 
-  const activeTitle = chat.conversations.find((c) => c.id === chat.activeId)?.title;
-
-  return (
-    <div className="bg-surface text-fg flex h-full overflow-hidden">
-      {open && (
-        <div
-          className="fixed inset-0 z-30 bg-black/60 md:hidden"
-          onClick={() => setOpen(false)}
-          aria-hidden
-        />
-      )}
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 shrink-0 overflow-hidden transition-all duration-200 md:static ${
-          open ? 'w-72 translate-x-0' : 'w-72 -translate-x-full md:w-0 md:translate-x-0'
-        }`}
-      >
-        <Sidebar
-          conversations={chat.conversations}
-          activeId={chat.activeId}
-          onSelect={(id) => {
-            chat.select(id);
-            closeOnMobile();
-          }}
-          onNew={() => {
-            chat.newChat();
-            closeOnMobile();
-          }}
-          onDelete={chat.remove}
-          onRename={chat.rename}
-          onClose={() => setOpen(false)}
-        />
-      </aside>
-
-      <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-1 px-3">
-          {!open && (
-            <>
-              <button
-                type="button"
-                onClick={() => setOpen(true)}
-                aria-label="Open sidebar"
-                className="text-muted hover:bg-hover hover:text-fg rounded-lg p-2 transition"
-              >
-                <SidebarIcon />
-              </button>
-              <button
-                type="button"
-                onClick={chat.newChat}
-                aria-label="New chat"
-                className="text-muted hover:bg-hover hover:text-fg rounded-lg p-2 transition"
-              >
-                <PlusIcon />
-              </button>
-            </>
-          )}
-          <span className="text-muted ml-2 truncate text-lg font-semibold">
-            {activeTitle ?? 'ConvoGPT'}
-          </span>
-        </header>
-        <ChatWindow
-          messages={chat.messages}
-          streaming={chat.streaming}
-          tool={chat.tool}
-          onSend={chat.send}
-          onStop={chat.stop}
-          onRegenerate={chat.regenerate}
-        />
-      </main>
-    </div>
-  );
+  return mode === 'blogs' ? <BlogsApp onMode={change} /> : <ChatApp onMode={change} />;
 }

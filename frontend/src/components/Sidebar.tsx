@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { Conversation } from '../types/chat';
 import { PencilIcon, PlusIcon, SearchIcon, SidebarIcon, TrashIcon } from './icons';
 
@@ -10,6 +10,8 @@ interface Props {
   onDelete: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onClose: () => void;
+  /** Shown next to the close button (the Chat | Blogs switch). */
+  header?: ReactNode;
 }
 
 const DAY = 86_400_000;
@@ -106,6 +108,7 @@ export default function Sidebar({
   onDelete,
   onRename,
   onClose,
+  header,
 }: Props) {
   const [query, setQuery] = useState('');
 
@@ -122,7 +125,7 @@ export default function Sidebar({
 
   return (
     <div className="bg-sidebar flex h-full w-72 flex-col p-2">
-      <div className="flex items-center justify-between px-1 pb-2">
+      <div className="flex items-center gap-2 px-1 pb-2">
         <button
           type="button"
           onClick={onClose}
@@ -131,6 +134,7 @@ export default function Sidebar({
         >
           <SidebarIcon />
         </button>
+        {header && <div className="flex-1">{header}</div>}
       </div>
       <button
         type="button"

@@ -45,16 +45,26 @@ def build_agent(model: BaseChatModel, tools: list[BaseTool] | None = None) -> Ag
     return graph.compile()
 
 
-def create_chat_model(settings: Settings) -> BaseChatModel:
-    """The real LLM. Imported here (not at the top) so tests never load the OpenAI client."""
+def create_chat_model(
+    settings: Settings,
+    *,
+    model: str | None = None,
+    temperature: float | None = None,
+    streaming: bool = True,
+) -> BaseChatModel:
+    """The real LLM. Imported here (not at the top) so tests never load the OpenAI client.
+
+    Defaults are the chat agent's; the blog writer passes its own model/temperature.
+    """
     from langchain_openai import ChatOpenAI
 
     return ChatOpenAI(
-        model=settings.openai_model,
+        model=model or settings.openai_model,
         api_key=settings.openai_api_key,
         timeout=settings.openai_timeout_seconds,
         max_retries=2,
-        streaming=True,
+        streaming=streaming,
+        temperature=temperature,
     )
 
 

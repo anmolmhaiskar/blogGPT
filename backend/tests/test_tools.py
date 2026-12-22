@@ -2,7 +2,6 @@ import pytest
 from pydantic import SecretStr
 
 from app.agent.tools import (
-    MAX_SNIPPET_CHARS,
     build_tools,
     calculator,
     evaluate_expression,
@@ -10,6 +9,7 @@ from app.agent.tools import (
     make_web_search_tool,
 )
 from app.core.config import Settings
+from app.integrations.search import MAX_SNIPPET_CHARS
 from tests.fakes import FakeSearchClient
 
 TAVILY_RESPONSE = {

@@ -29,7 +29,7 @@ async function errorMessage(res: Response): Promise<string> {
   return `Request failed (HTTP ${res.status})`;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, init);
   if (!res.ok) throw new Error(await errorMessage(res));
   return (res.status === 204 ? undefined : await res.json()) as T;

@@ -31,6 +31,18 @@ class NotFoundError(AppError):
     code = "not_found"
 
 
+class ConflictError(AppError):
+    """The request is valid, but not in the resource's current state (e.g. approved twice)."""
+
+    status_code = 409
+    code = "conflict"
+
+
+class TooManyRequestsError(AppError):
+    status_code = 429
+    code = "too_many_requests"
+
+
 class ServiceUnavailableError(AppError):
     status_code = 503
     code = "service_unavailable"

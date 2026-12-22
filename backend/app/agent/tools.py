@@ -9,12 +9,19 @@ import logging
 import operator
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any, Literal, Protocol
+from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from langchain_core.tools import BaseTool, tool
 
 from app.core.config import Settings
+from app.integrations.search import (
+    SEARCH_TIMEOUT_SECONDS,
+    SearchClient,
+    SearchTopic,
+    clean_snippet,
+    create_search_client,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -93,26 +100,6 @@ TOOLS: list[BaseTool] = [calculator, get_current_time]
 # ---------------------------------------------------------------------------
 
 MAX_QUERY_CHARS = 400
-MAX_SNIPPET_CHARS = 500  # per result: keeps the LLM prompt (and the bill) small
-SEARCH_TIMEOUT_SECONDS = 20.0
-SearchTopic = Literal["general", "news"]
-
-
-class SearchClient(Protocol):
-    """What we need from a search provider (≈ a TS interface).
-
-    `tavily.AsyncTavilyClient` already matches it; tests pass a fake.
-    """
-
-    # `timeout` is Tavily's own parameter name, so we keep it (ASYNC109 is about our own APIs).
-    async def search(
-        self,
-        query: str,
-        *,
-        topic: SearchTopic,
-        max_results: int,
-        timeout: float,  # noqa: ASYNC109
-    ) -> dict[str, Any]: ...
 
 
 def format_search_results(response: dict[str, Any]) -> str:
@@ -124,9 +111,7 @@ def format_search_results(response: dict[str, Any]) -> str:
     for number, result in enumerate(results, start=1):
         title = str(result.get("title") or "Untitled").strip()
         url = str(result.get("url") or "").strip()
-        snippet = " ".join(str(result.get("content") or "").split())
-        if len(snippet) > MAX_SNIPPET_CHARS:
-            snippet = snippet[:MAX_SNIPPET_CHARS].rstrip() + "…"
+        snippet = clean_snippet(result.get("content"))
         lines.append(f"[{number}] {title}\nURL: {url}\n{snippet}")
     return "\n\n".join(lines)
 
@@ -164,12 +149,8 @@ def make_web_search_tool(client: SearchClient, max_results: int) -> BaseTool:
 def build_tools(settings: Settings) -> list[BaseTool]:
     """All tools for the real app. Web search is added only when a Tavily key is set."""
     tools = list(TOOLS)
-    api_key = settings.tavily_api_key.get_secret_value()
-    if api_key:
-        # Imported here so tests (and setups without a key) never load the HTTP client.
-        from tavily import AsyncTavilyClient
-
-        client = AsyncTavilyClient(api_key=api_key)
+    client = create_search_client(settings)
+    if client is not None:
         tools.append(make_web_search_tool(client, settings.tavily_max_results))
     else:
         logger.warning("TAVILY_API_KEY is not set: the web_search tool is disabled.")

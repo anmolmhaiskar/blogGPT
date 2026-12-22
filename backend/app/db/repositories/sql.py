@@ -6,28 +6,23 @@ returned, so a per-request session would already be closed.
 """
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.db.models import ConversationRow, MessageRow, utcnow
+from app.db.models import ConversationRow, MessageRow, as_utc, utcnow
 from app.db.session import create_sessionmaker
 from app.domain import Conversation, ConversationNotFoundError, Message, NewMessage
-
-
-def _as_utc(value: datetime) -> datetime:
-    # Some databases (SQLite) hand back timezone-less datetimes; we always store UTC.
-    return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
 def _to_conversation(row: ConversationRow) -> Conversation:
     return Conversation(
         id=row.id,
         title=row.title,
-        created_at=_as_utc(row.created_at),
-        updated_at=_as_utc(row.updated_at),
+        created_at=as_utc(row.created_at),
+        updated_at=as_utc(row.updated_at),
     )
 
 
@@ -37,7 +32,7 @@ def _to_message(row: MessageRow) -> Message:
         conversation_id=row.conversation_id,
         role=row.role,
         content=row.content,
-        created_at=_as_utc(row.created_at),
+        created_at=as_utc(row.created_at),
     )
 
 
