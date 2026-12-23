@@ -26,9 +26,7 @@ interface Props {
   onApprove: (outline: Outline) => void;
 }
 
-/** Check and tweak the outline before writing starts: everything here shapes the post. */
 export default function OutlineEditor({ blog, pending, onApprove }: Props) {
-  // The text area holds key points as lines; split on save.
   const [title, setTitle] = useState(blog.outline?.title ?? blog.title);
   const [sections, setSections] = useState(() =>
     (blog.outline?.sections ?? []).map((s) => ({ ...s, points: s.key_points.join('\n') })),

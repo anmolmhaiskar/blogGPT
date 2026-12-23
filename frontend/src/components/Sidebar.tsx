@@ -10,7 +10,6 @@ interface Props {
   onDelete: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onClose: () => void;
-  /** Shown next to the close button (the Chat | Blogs switch). */
   header?: ReactNode;
 }
 

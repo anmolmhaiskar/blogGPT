@@ -22,7 +22,7 @@ def ask_tool(name: str, args: dict[str, Any], call_id: str = "call_1") -> AIMess
 class ScriptedChatModel(BaseChatModel):
     replies: list[AIMessage]
     calls: int = 0
-    seen: list[list[BaseMessage]] = Field(default_factory=list)  # what each call was sent
+    seen: list[list[BaseMessage]] = Field(default_factory=list)
 
     @property
     def _llm_type(self) -> str:
@@ -182,7 +182,6 @@ class FailingChatModel(ScriptedChatModel):
         raise RuntimeError("model exploded")
 
 
-# A valid 1x1 PNG: enough to stand in for a generated picture.
 TINY_PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
     # pragma: allowlist nextline secret

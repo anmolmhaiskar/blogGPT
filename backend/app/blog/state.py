@@ -4,7 +4,6 @@ The state is one dict that flows through the graph. Each node returns a *partial
 and LangGraph merges it in. By default a returned key REPLACES the old value; a key marked
 `Annotated[list[...], operator.add]` is ADDED to instead. That's how the parallel searches
 combine their results instead of overwriting each other.
-JS parallel: a Redux reducer `(prev, next) => [...prev, ...next]`.
 """
 
 import operator
@@ -28,8 +27,8 @@ class ResearchState(TypedDict, total=False):
     topic: str
     options: BlogOptions
     queries: list[SearchQuery]
-    hits: Annotated[list[SearchHit], operator.add]  # reducer: parallel searches add to it
-    failed_queries: Annotated[list[str], operator.add]  # reducer
+    hits: Annotated[list[SearchHit], operator.add]
+    failed_queries: Annotated[list[str], operator.add]
     sources: list[Source]
     outline: Outline
 
@@ -40,19 +39,14 @@ class SearchTask(TypedDict):
     query: SearchQuery
 
 
-# ---------------------------------------------------------------------------
-# Writing graph (app/blog/writing.py)
-# ---------------------------------------------------------------------------
-
-
 class IndexedSection(TypedDict):
-    index: int  # position in the outline; parallel writers finish in any order
+    index: int
     section: WrittenSection
 
 
 class WritingState(TypedDict, total=False):
     section_count: int
-    written: Annotated[list[IndexedSection], operator.add]  # reducer: parallel writers add
+    written: Annotated[list[IndexedSection], operator.add]
 
 
 class SectionTask(TypedDict):

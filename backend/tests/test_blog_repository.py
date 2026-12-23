@@ -79,7 +79,7 @@ async def test_list_is_newest_first_and_small(blog_repo: SqlBlogRepository) -> N
 
     summaries = await blog_repo.list_blogs()
 
-    assert [s.id for s in summaries] == [first.id, second.id]  # first was updated last
+    assert [s.id for s in summaries] == [first.id, second.id]
     assert not hasattr(summaries[0], "content_md")
 
 
@@ -99,7 +99,6 @@ async def test_json_fields_round_trip(blog_repo: SqlBlogRepository) -> None:
         },
     )
 
-    # The same Pydantic objects come back out of JSON columns.
     assert updated.outline == OUTLINE
     assert updated.sources == SOURCES
     assert updated.evaluation == EVALUATION
@@ -159,7 +158,7 @@ async def test_compare_and_set_rejects_a_second_approval(blog_repo: SqlBlogRepos
         )
 
     assert info.value.actual is BlogStatus.WRITING
-    assert await blog_repo.get_blog(blog.id) == before  # nothing changed
+    assert await blog_repo.get_blog(blog.id) == before
 
 
 async def test_unknown_blog(blog_repo: SqlBlogRepository) -> None:
@@ -189,7 +188,7 @@ async def test_images_come_back_in_section_order(blog_repo: SqlBlogRepository) -
 
     assert loaded is not None
     assert loaded.images == [first, second]
-    assert loaded.updated_at > blog.updated_at  # adding an image counts as a change
+    assert loaded.updated_at > blog.updated_at
 
 
 async def test_delete_removes_blog_and_image_rows(blog_repo: SqlBlogRepository) -> None:
@@ -203,4 +202,4 @@ async def test_delete_removes_blog_and_image_rows(blog_repo: SqlBlogRepository) 
     assert await blog_repo.get_blog(blog.id) is None
     remaining = await blog_repo.get_blog(other.id)
     assert remaining is not None
-    assert len(remaining.images) == 1  # other blogs are untouched
+    assert len(remaining.images) == 1

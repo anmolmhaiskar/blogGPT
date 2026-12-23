@@ -40,7 +40,7 @@ def parse_args() -> argparse.Namespace:
 
 async def main() -> int:
     args = parse_args()
-    logging.basicConfig(level=logging.WARNING)  # keep the output readable
+    logging.basicConfig(level=logging.WARNING)
     options = BlogOptions(
         audience=args.audience,
         tone=args.tone,

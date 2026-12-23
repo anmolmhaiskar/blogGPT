@@ -39,7 +39,6 @@ def build_agent(model: BaseChatModel, tools: list[BaseTool] | None = None) -> Ag
     graph.add_node(AGENT_NODE, call_model)
     graph.add_node(TOOLS_NODE, ToolNode(tools))
     graph.add_edge(START, AGENT_NODE)
-    # tools_condition: go to "tools" if the last AI message has tool_calls, else END.
     graph.add_conditional_edges(AGENT_NODE, tools_condition, {"tools": TOOLS_NODE, END: END})
     graph.add_edge(TOOLS_NODE, AGENT_NODE)
     return graph.compile()

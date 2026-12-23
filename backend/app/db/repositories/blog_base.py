@@ -1,8 +1,7 @@
 """The blog storage "interface". Services and the blog runner depend on this, never on SQLAlchemy.
 
-Same idea as ConversationRepository (base.py): a `Protocol` is Python's TypeScript
-`interface`. To store blogs somewhere else, write a class with these methods and return it
-from `create_storage()` in `app/db/repositories/__init__.py`.
+Same idea as ConversationRepository (base.py). To store blogs somewhere else, write a class
+with these methods and return it from `create_storage()` in `app/db/repositories/__init__.py`.
 """
 
 import uuid

@@ -2,7 +2,6 @@
 
 Same idea as the chat agent: the graph *receives* its LLM and search client, so tests pass
 fakes (no network, no keys, no cost) and the real app passes ChatOpenAI + Tavily.
-JS parallel: passing a mock `fetch` into a function instead of using the global one.
 """
 
 from collections.abc import Callable
@@ -15,8 +14,6 @@ from app.core.config import Settings
 from app.integrations.images import ImageClient, create_image_client
 from app.integrations.search import SearchClient, create_search_client
 
-# Planning, outlining and edit planning should be steady, not creative. The user's
-# "creativity" setting only changes the writer.
 RESEARCH_TEMPERATURE = 0.2
 TEMPERATURE_BY_CREATIVITY = {"precise": 0.2, "balanced": 0.7, "creative": 1.0}
 
@@ -59,7 +56,6 @@ class BlogNotConfiguredError(RuntimeError):
 
 def create_research_deps(settings: Settings) -> ResearchDeps:
     """The real dependencies. Needs OPENAI_API_KEY and TAVILY_API_KEY."""
-    # Imported here so importing this module never loads the OpenAI client.
     from app.agent.graph import create_chat_model
 
     missing = [

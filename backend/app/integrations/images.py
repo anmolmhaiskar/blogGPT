@@ -1,6 +1,6 @@
 """Image generation (OpenAI image models), used by the blog writer.
 
-`ImageClient` is the interface (a Protocol, like a TS interface): `generate(prompt) -> bytes`.
+`ImageClient` is the interface (a Protocol): `generate(prompt) -> bytes`.
 Tests pass a fake that returns a tiny PNG. To switch providers, write a class with the same
 method and return it from `create_image_client()`.
 """
@@ -12,7 +12,7 @@ import httpx
 
 from app.core.config import ImageQuality, ImageSize, Settings
 
-IMAGE_TIMEOUT_SECONDS = 180.0  # image models are slow; a minute or more is normal
+IMAGE_TIMEOUT_SECONDS = 180.0
 ImageFormat = Literal["png", "webp", "jpg"]
 
 
@@ -21,16 +21,15 @@ class ImageGenerationError(Exception):
 
 
 class ImageClient(Protocol):
-    format: ImageFormat  # the file type `generate` returns
+    format: ImageFormat
 
     async def generate(self, prompt: str) -> bytes: ...
 
 
 class OpenAIImageClient:
-    format: ImageFormat = "webp"  # much smaller than PNG, fine for illustrations
+    format: ImageFormat = "webp"
 
     def __init__(self, api_key: str, *, model: str, quality: ImageQuality, size: ImageSize) -> None:
-        # Imported here so importing this module never loads the OpenAI client.
         from openai import AsyncOpenAI
 
         self._client = AsyncOpenAI(api_key=api_key, timeout=IMAGE_TIMEOUT_SECONDS, max_retries=1)
@@ -50,7 +49,7 @@ class OpenAIImageClient:
         item = response.data[0] if response.data else None
         if item is not None and item.b64_json:
             return base64.b64decode(item.b64_json)
-        if item is not None and item.url:  # some models answer with a short-lived URL
+        if item is not None and item.url:
             async with httpx.AsyncClient(timeout=60) as http:
                 download = await http.get(item.url)
                 download.raise_for_status()

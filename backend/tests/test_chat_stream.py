@@ -43,7 +43,7 @@ async def test_streams_tokens_and_saves_both_messages(
 
     tokens = [e["content"] for e in events if e["type"] == "token"]
     assert "".join(tokens) == "Hello there friend"
-    assert len(tokens) > 1  # really streamed, not one big blob
+    assert len(tokens) > 1
     done = events[-1]
     assert done["type"] == "done"
     assert done["conversationId"] == str(cid)
@@ -51,7 +51,7 @@ async def test_streams_tokens_and_saves_both_messages(
     conversation = await sqlite_repo.get_conversation(cid)
     assert conversation is not None
     assert conversation.title == "Hi!"
-    assert done["updatedAt"] == conversation.updated_at.isoformat()  # what the cache compares
+    assert done["updatedAt"] == conversation.updated_at.isoformat()
     saved = await sqlite_repo.list_messages(cid)
     assert [(m.role, m.content) for m in saved] == [
         (Role.USER, "Hi!"),
@@ -68,7 +68,6 @@ async def test_tool_events(make_client: ClientFactory) -> None:
     kinds = [e["type"] for e in events]
     assert kinds.index("tool_start") < kinds.index("tool_end") < kinds.index("token")
     assert {"type": "tool_start", "name": "calculator"} in events
-    # The model's second call saw the tool's answer.
     assert model.seen[1][-1].content == "84"
 
 
@@ -109,7 +108,7 @@ async def test_model_failure_sends_error_then_done(
     async with make_client(FailingChatModel()) as client:
         events = await _chat(client, cid, "hi")
     assert [e["type"] for e in events] == ["error", "done"]
-    assert "model exploded" not in events[0]["message"]  # internals never leak
+    assert "model exploded" not in events[0]["message"]
     assert [m.role for m in await sqlite_repo.list_messages(cid)] == [Role.USER]
 
 
@@ -147,7 +146,7 @@ async def test_web_search_in_the_agent_loop(sqlite_repo: SqlConversationReposito
     assert kinds.index("tool_start") < kinds.index("tool_end") < kinds.index("token")
     assert {"type": "tool_start", "name": "web_search"} in events
     assert search.queries[0]["query"] == "current interest rate"
-    assert "https://rates.example" in model.seen[1][-1].content  # the LLM got the results
+    assert "https://rates.example" in model.seen[1][-1].content
 
 
 async def test_validation(make_client: ClientFactory) -> None:

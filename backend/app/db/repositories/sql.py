@@ -63,8 +63,6 @@ class SqlConversationRepository:
                 session.add(row)
             return _to_conversation(row)
         except IntegrityError:
-            # Two requests raced to create the same id: the other one won, use it.
-            # (Portable alternative to Postgres-only "INSERT ... ON CONFLICT".)
             existing = await self.get_conversation(conversation_id)
             if existing is None:
                 raise
@@ -85,8 +83,6 @@ class SqlConversationRepository:
             row = await session.get(ConversationRow, conversation_id)
             if row is None:
                 return False
-            # Delete messages explicitly instead of relying only on ON DELETE CASCADE,
-            # so behaviour is identical on databases where cascades are off or missing.
             await session.execute(
                 delete(MessageRow).where(MessageRow.conversation_id == conversation_id)
             )
@@ -114,7 +110,6 @@ class SqlConversationRepository:
                         conversation_id=conversation_id,
                         role=message.role,
                         content=message.content,
-                        # +1µs each so messages saved together keep their order.
                         created_at=now + timedelta(microseconds=offset),
                     )
                 )

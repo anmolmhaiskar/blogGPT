@@ -16,7 +16,6 @@ const STAGES: Record<string, string> = {
   revising: 'Applying your changes',
 };
 
-/** "writing_sections:2/5" → label + progress. */
 function describeStage(blog: Blog): { label: string; done?: number; total?: number } {
   const [name = '', count] = (blog.stage ?? '').split(':');
   const [done, total] = (count ?? '').split('/').map(Number);
@@ -144,7 +143,6 @@ export default function BlogView({ blog, pending, onApproveOutline, onReview, on
   if (blog.status === 'researching' || blog.status === 'writing') return <Progress blog={blog} />;
 
   if (blog.status === 'awaiting_approval') {
-    // key: a fresh editor (fresh local state) for each blog
     return (
       <OutlineEditor key={blog.id} blog={blog} pending={pending} onApprove={onApproveOutline} />
     );

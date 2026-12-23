@@ -3,7 +3,7 @@
 Two kinds of types:
 - Pydantic models (BlogOptions, Outline, Source, Evaluation): nested data stored in JSON
   columns. Later the LLM fills in these same classes (structured output), so the AI's
-  output and the database share one shape. JS parallel: one zod schema for both.
+  output and the database share one shape.
 - Frozen dataclasses (Blog, BlogSummary, BlogImage): what the repository returns, like
   `Conversation` in app/domain.py. Nothing outside app/db sees a SQLAlchemy row.
 """
@@ -18,15 +18,13 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 TOPIC_MAX_LENGTH = 300
 BLOG_TITLE_MAX_LENGTH = 200
-MAX_SECTIONS = 12  # hard cap, whatever the length (listicles and author edits can reach it)
+MAX_SECTIONS = 12
 MAX_KEYWORDS = 10
 
 Length = Literal["short", "medium", "long"]
 BlogFormat = Literal["explainer", "how_to", "listicle", "comparison", "opinion"]
 Depth = Literal["brief", "standard", "deep"]
 
-# The topic decides how many sections; the length caps it so no section gets too thin.
-# (min is a hint for the AI, max is enforced by code.)
 SECTION_RANGE: dict[Length, tuple[int, int]] = {
     "short": (2, 4),
     "medium": (3, 6),
@@ -41,15 +39,11 @@ class BlogStatus(StrEnum):
     RESEARCHING = "researching"
     AWAITING_APPROVAL = "awaiting_approval"
     WRITING = "writing"
-    AWAITING_REVIEW = "awaiting_review"  # the whole blog is written; the author reviews it
+    AWAITING_REVIEW = "awaiting_review"
     EVALUATING = "evaluating"
     DONE = "done"
     FAILED = "failed"
 
-
-# ---------------------------------------------------------------------------
-# Pydantic value objects (stored as JSON)
-# ---------------------------------------------------------------------------
 
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
 Keyword = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
@@ -65,8 +59,6 @@ class BlogOptions(BaseModel):
     format: BlogFormat = "explainer"
     keywords: list[Keyword] = Field(default_factory=list, max_length=MAX_KEYWORDS)
     creativity: Literal["precise", "balanced", "creative"] = "balanced"
-    # Lean MVP: visuals and the evaluator come later, so they're off by default. The fields
-    # stay so turning them on later needs no data migration.
     images: bool = False
     diagrams: bool = False
     citations: bool = True
@@ -92,7 +84,7 @@ class OutlineSection(BaseModel):
     heading: str = Field(min_length=1, max_length=200)
     key_points: list[str] = Field(default_factory=list)
     source_ids: list[int] = Field(default_factory=list)
-    depth: Depth = "standard"  # how much of the word budget this section gets
+    depth: Depth = "standard"
     image_prompt: str | None = None
     diagram_idea: str | None = None
 
@@ -143,11 +135,6 @@ class Evaluation(BaseModel):
     fixes: list[EvaluationFix] = Field(default_factory=list)
 
 
-# ---------------------------------------------------------------------------
-# What the repository returns
-# ---------------------------------------------------------------------------
-
-
 @dataclass(frozen=True, slots=True)
 class BlogImage:
     id: uuid.UUID
@@ -155,7 +142,7 @@ class BlogImage:
     section_index: int
     prompt: str
     alt_text: str
-    storage_key: str  # where the file lives in MediaStorage, e.g. "blogs/<id>/<id>.png"
+    storage_key: str
     created_at: datetime
 
 
@@ -197,13 +184,11 @@ class Blog:
     created_at: datetime
     updated_at: datetime
     images: list[BlogImage] = field(default_factory=list)
-    # The editable form of the written blog (None until the first draft). content_md is
-    # always assembled from it, so edits never parse Markdown back.
     draft: BlogDraft | None = None
 
 
 class BlogPatch(TypedDict, total=False):
-    """The fields `update_blog` may change; all optional. JS parallel: Partial<Blog>."""
+    """The fields `update_blog` may change; all optional."""
 
     title: str
     status: BlogStatus
@@ -215,11 +200,6 @@ class BlogPatch(TypedDict, total=False):
     evaluation: Evaluation | None
     revision_count: int
     error: str | None
-
-
-# ---------------------------------------------------------------------------
-# Errors
-# ---------------------------------------------------------------------------
 
 
 class BlogNotFoundError(LookupError):

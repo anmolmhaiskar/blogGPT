@@ -1,7 +1,7 @@
 """Plain data objects shared by every layer. No database or web imports here on purpose.
 
-Like TypeScript types in a `types.ts`: routes, services, agent and repositories all use these,
-so nothing outside `app/db` ever sees a SQLAlchemy object.
+Routes, services, agent and repositories all use these, so nothing outside `app/db`
+ever sees a SQLAlchemy object.
 """
 
 import uuid

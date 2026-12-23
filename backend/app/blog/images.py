@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 STAGE_GENERATING_IMAGES = "generating_images"
 
-OnImagesProgress = Callable[[int, int], Awaitable[None]]  # (done, total)
+OnImagesProgress = Callable[[int, int], Awaitable[None]]
 
 
 def image_prompt(title: str, section: WrittenSection, description: str) -> str:
@@ -80,12 +80,11 @@ async def generate_images(
             try:
                 data = await deps.client.generate(prompt)
                 await media.save(key, data)
-            except Exception:  # skipped, not fatal: the marker is dropped at assembly
+            except Exception:
                 logger.warning(
                     "blog %s: image for section %d failed", blog_id, index, exc_info=True
                 )
                 return False
-        # A deleted blog raises BlogNotFoundError here, which stops the job (as it should).
         await repo.add_image(
             blog_id,
             NewBlogImage(

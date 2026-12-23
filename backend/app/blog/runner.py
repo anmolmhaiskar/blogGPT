@@ -2,8 +2,7 @@
 
 The API only flips the blog's status (compare-and-set) and asks the runner to start a job;
 the job saves its progress (`stage`) and its result to the database, and the UI polls
-GET /api/blogs/{id}. Express parallel: firing an async function without awaiting it, plus
-a Map of running promises so they can be cancelled and awaited on shutdown.
+GET /api/blogs/{id}.
 
 Single-process on purpose (asyncio tasks): fine for one server. Everything goes through
 this class, so it can move to a job queue (e.g. ARQ + Redis) later without touching routes.
@@ -55,7 +54,6 @@ EDIT_FAILED = "Your change couldn't be applied: {reason}"
 INTERRUPTED = "Interrupted by a server restart. Please retry."
 EDIT_INTERRUPTED = "Your last change was interrupted by a server restart. Please try again."
 
-# Statuses with a job behind them. A blog in one of these with no running task is orphaned.
 BUSY = (BlogStatus.RESEARCHING, BlogStatus.WRITING)
 
 
@@ -82,8 +80,6 @@ class BlogRunner:
         self._max_jobs = max_jobs
         self._tasks: dict[uuid.UUID, asyncio.Task[None]] = {}
 
-    # ---- what the service asks before changing a status ----
-
     @property
     def can_research(self) -> bool:
         return self._research is not None
@@ -102,8 +98,6 @@ class BlogRunner:
     def is_running(self, blog_id: uuid.UUID) -> bool:
         return blog_id in self._tasks
 
-    # ---- starting jobs (the blog's status was already set by the service) ----
-
     def start_research(self, blog_id: uuid.UUID) -> None:
         self._start(blog_id, BlogStatus.RESEARCHING, BlogStatus.FAILED, "", self._do_research)
 
@@ -111,13 +105,10 @@ class BlogRunner:
         self._start(blog_id, BlogStatus.WRITING, BlogStatus.FAILED, "", self._do_write)
 
     def start_revision(self, blog_id: uuid.UUID, action: RevisionAction, instructions: str) -> None:
-        # A failed change must not lose the draft the author already has.
         async def job(blog_id: uuid.UUID) -> None:
             await self._do_revise(blog_id, action, instructions)
 
         self._start(blog_id, BlogStatus.WRITING, BlogStatus.AWAITING_REVIEW, EDIT_FAILED, job)
-
-    # ---- lifecycle ----
 
     async def cancel(self, blog_id: uuid.UUID) -> None:
         """Stop the blog's job (if any) and wait until it has stopped."""
@@ -160,9 +151,7 @@ class BlogRunner:
                 )
                 logger.warning("blog %s: recovered after restart (was %s)", blog.id, blog.status)
             except (BlogNotFoundError, BlogStateConflictError):
-                pass  # changed meanwhile: nothing to recover
-
-    # ---- internals ----
+                pass
 
     def _start(
         self,
@@ -175,7 +164,7 @@ class BlogRunner:
         """busy: the status the job runs in (failures are saved only if it's still that).
         on_failure / error_format: where a failed job leaves the blog, and how its reason
         is worded ("" = as is)."""
-        if blog_id in self._tasks:  # the status compare-and-set should make this impossible
+        if blog_id in self._tasks:
             raise RuntimeError(f"blog {blog_id} already has a running job")
         task = asyncio.create_task(
             self._run(blog_id, busy, on_failure, error_format, job), name=f"blog-{blog_id}"
@@ -206,11 +195,11 @@ class BlogRunner:
         except (ResearchError, WritingError) as exc:
             reason = str(exc)
             logger.info("blog %s: job failed: %s", blog_id, reason)
-        except Exception:  # last line of defence; details go to the logs
+        except Exception:
             logger.exception("blog %s: job crashed", blog_id)
             reason = GENERIC_ERROR
         message = error_format.format(reason=reason) if error_format else reason
-        with contextlib.suppress(BlogNotFoundError, BlogStateConflictError):  # deleted meanwhile
+        with contextlib.suppress(BlogNotFoundError, BlogStateConflictError):
             await self._repo.update_blog(
                 blog_id,
                 {"status": on_failure, "stage": None, "error": message},
@@ -231,7 +220,7 @@ class BlogRunner:
         return blog
 
     async def _do_research(self, blog_id: uuid.UUID) -> None:
-        assert self._research is not None  # the service checks can_research first
+        assert self._research is not None
         blog = await self._load(blog_id)
 
         async def on_stage(stage: str) -> None:
@@ -267,8 +256,6 @@ class BlogRunner:
     ]:
         """Progress savers: (stage, section done, images done/total), sharing one lock."""
         done = 0
-        # Sections finish in parallel: without the lock, "1/3" could be saved after "2/3"
-        # and the progress would go backwards.
         lock = asyncio.Lock()
 
         async def on_stage(stage: str) -> None:
@@ -301,7 +288,7 @@ class BlogRunner:
         if not (blog.options.images and self._images is not None and self._media is not None):
             return None
         images, media = self._images, self._media
-        existing = {image.section_index for image in blog.images}  # edits never pay twice
+        existing = {image.section_index for image in blog.images}
 
         async def run(sections: list[WrittenSection]) -> None:
             await generate_images(
@@ -318,7 +305,7 @@ class BlogRunner:
         return run
 
     async def _do_write(self, blog_id: uuid.UUID) -> None:
-        assert self._writing is not None  # the service checks can_write first
+        assert self._writing is not None
         blog = await self._load(blog_id)
         ctx = self._context(blog)
         on_stage, on_section_done, on_images = self._progress_callbacks(
@@ -349,7 +336,7 @@ class BlogRunner:
             draft = await revise_draft(
                 self._writing, ctx, blog.draft, instructions, on_stage=on_stage
             )
-            if image_job is not None:  # only a section that newly got a marker
+            if image_job is not None:
                 await image_job(draft.sections)
         else:
             draft = await write_draft(
@@ -360,7 +347,6 @@ class BlogRunner:
                 on_section_done=on_section_done,
                 after_sections=image_job,
             )
-        # Only a change that worked uses up one of the author's edit rounds.
         await self._save_draft(blog, draft, revision_count=blog.revision_count + 1)
 
     def image_refs(self, blog: Blog) -> dict[int, ImageRef]:
@@ -376,7 +362,7 @@ class BlogRunner:
         return refs
 
     async def _save_draft(self, blog: Blog, draft: BlogDraft, *, revision_count: int) -> None:
-        current = await self._load(blog.id)  # re-read: pictures were added while writing
+        current = await self._load(blog.id)
         assembled = assemble(draft, blog.sources, blog.options, self.image_refs(current))
         await self._repo.update_blog(
             blog.id,

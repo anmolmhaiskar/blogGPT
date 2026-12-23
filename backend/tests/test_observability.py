@@ -16,7 +16,6 @@ LANGSMITH_VARS = (
 
 @pytest.fixture(autouse=True)
 def _restore_langsmith_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Setting each var first makes monkeypatch restore the original state after the test.
     for name in LANGSMITH_VARS:
         monkeypatch.setenv(name, "placeholder")
 

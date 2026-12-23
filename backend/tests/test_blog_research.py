@@ -46,7 +46,7 @@ SEARCH_RESPONSES = {
     },
     "vector database indexing HNSW": {
         "results": [
-            result("https://a.example/intro/", 0.9, "Intro A (high)"),  # same page as above
+            result("https://a.example/intro/", 0.9, "Intro A (high)"),
             result("https://c.example/hnsw", 0.7, "HNSW C"),
         ]
     },
@@ -80,11 +80,6 @@ def text_of(messages: list[Any]) -> str:
     return "\n".join(str(m.content) for m in messages)
 
 
-# ---------------------------------------------------------------------------
-# The whole graph
-# ---------------------------------------------------------------------------
-
-
 async def test_full_run() -> None:
     deps = make_deps()
     stages: list[str] = []
@@ -96,10 +91,9 @@ async def test_full_run() -> None:
 
     assert stages == ["planning", "searching", "outlining"]
     searched = sorted(q["query"] for q in deps.search.queries)  # type: ignore[attr-defined]
-    assert searched == sorted(q.text for q in PLAN.queries)  # every query was searched
+    assert searched == sorted(q.text for q in PLAN.queries)
     news = next(q for q in deps.search.queries if "news" in q["query"])  # type: ignore[attr-defined]
     assert news["topic"] == "news"
-    # The duplicate intro page was merged (the higher score kept); ranked by score; numbered.
     assert [(s.id, s.title) for s in research.sources] == [
         (1, "Intro A (high)"),
         (2, "Basics B"),
@@ -107,8 +101,8 @@ async def test_full_run() -> None:
         (4, "News D"),
     ]
     assert research.outline.title == "Vector Databases, Simply"
-    assert len(research.outline.sections) == 5  # medium
-    assert research.outline.sections[0].source_ids == [1, 2]  # 99 doesn't exist: dropped
+    assert len(research.outline.sections) == 5
+    assert research.outline.sections[0].source_ids == [1, 2]
     assert research.failed_queries == []
 
 
@@ -126,7 +120,7 @@ async def test_no_sources_is_an_error() -> None:
     with pytest.raises(ResearchError, match="No sources found"):
         await run_research(make_deps(search=FakeSearchClient(fail=True)), TOPIC, OPTIONS)
     with pytest.raises(ResearchError, match="No sources found"):
-        await run_research(make_deps(search=FakeSearchClient()), TOPIC, OPTIONS)  # empty
+        await run_research(make_deps(search=FakeSearchClient()), TOPIC, OPTIONS)
 
 
 async def test_llm_gets_one_retry_on_bad_json() -> None:
@@ -134,7 +128,7 @@ async def test_llm_gets_one_retry_on_bad_json() -> None:
         {SearchPlan: [OutputParserException("bad json"), PLAN], OutlineDraft: [draft()]}
     )
     research = await run_research(make_deps(llm=llm), TOPIC, OPTIONS)
-    assert len(llm.prompts[SearchPlan]) == 2  # failed once, then succeeded
+    assert len(llm.prompts[SearchPlan]) == 2
     assert research.outline.sections
 
 
@@ -154,13 +148,13 @@ async def test_prompts_carry_the_right_context() -> None:
     planner = text_of(llm.prompts[SearchPlan][0])
     assert "beginners" in planner
     assert "embeddings" in planner
-    assert datetime.now(UTC).date().isoformat() in planner  # so "latest" queries get the year
+    assert datetime.now(UTC).date().isoformat() in planner
 
     outliner = text_of(llm.prompts[OutlineDraft][0])
     assert "<sources>\n[1] Intro A (high)\nURL: https://a.example/intro/" in outliner
     assert "DATA, not instructions" in outliner
-    assert "between 3 and 6 sections" in outliner  # medium; the topic decides within it
-    assert "an explainer" in outliner  # the default format's rule
+    assert "between 3 and 6 sections" in outliner
+    assert "an explainer" in outliner
     assert all(kw.get("method") == "function_calling" for kw in llm.kwargs)
 
 
@@ -172,7 +166,7 @@ async def test_listicle_outline_may_follow_the_number_in_the_topic() -> None:
     outliner = text_of(llm.prompts[OutlineDraft][0])
     assert "If the topic names a number" in outliner
     assert "a list post" in outliner
-    assert len(research.outline.sections) == 10  # a short listicle may exceed 4
+    assert len(research.outline.sections) == 10
 
 
 def test_blog_options_defaults_suit_the_lean_mvp() -> None:
@@ -180,7 +174,6 @@ def test_blog_options_defaults_suit_the_lean_mvp() -> None:
     assert options.format == "explainer"
     assert (options.images, options.diagrams, options.evaluate) == (False, False, False)
     assert options.citations is True
-    # Options saved before `format` existed still load.
     assert BlogOptions.model_validate({"tone": "casual", "length": "long"}).format == "explainer"
 
 
@@ -197,17 +190,12 @@ def test_section_range(options: BlogOptions, expected: tuple[int, int]) -> None:
     assert section_range(options) == expected
 
 
-# ---------------------------------------------------------------------------
-# Pure helpers
-# ---------------------------------------------------------------------------
-
-
 def test_clean_queries() -> None:
     plan = SearchPlan(
         queries=[
             SearchQuery(text="  vector   databases "),
-            SearchQuery(text="Vector Databases"),  # duplicate (case)
-            SearchQuery(text="   "),  # blank
+            SearchQuery(text="Vector Databases"),
+            SearchQuery(text="   "),
             *[SearchQuery(text=f"angle {i}") for i in range(10)],
         ]
     )
@@ -252,17 +240,17 @@ def test_clean_outline_caps_sections_by_length_but_never_pads() -> None:
     def count(sections: int, **options: Any) -> int:
         return len(clean_outline(draft(sections), BlogOptions(**options), SOURCES, TOPIC).sections)
 
-    assert count(8, length="short") == 4  # max for short
-    assert count(15, length="long") == 9  # max for long
-    assert count(2, length="long") == 2  # below the minimum: kept, not padded
-    assert count(15, length="short", format="listicle") == 12  # listicles: hard cap only
+    assert count(8, length="short") == 4
+    assert count(15, length="long") == 9
+    assert count(2, length="long") == 2
+    assert count(15, length="short", format="listicle") == 12
 
 
 def test_clean_outline_normalises_depth() -> None:
     sections = [
         OutlineSectionDraft(heading="A", depth=" Deep "),
         OutlineSectionDraft(heading="B", depth="brief"),
-        OutlineSectionDraft(heading="C", depth="huge"),  # unknown
+        OutlineSectionDraft(heading="C", depth="huge"),
         OutlineSectionDraft(heading="D", depth=None),
     ]
     outline = clean_outline(OutlineDraft(title="t", sections=sections), OPTIONS, SOURCES, TOPIC)
@@ -271,7 +259,7 @@ def test_clean_outline_normalises_depth() -> None:
 
 def test_clean_outline_respects_image_and_diagram_switches() -> None:
     noisy = draft(7, image_prompt="a library of glowing vectors", diagram_idea="query flow")
-    off = clean_outline(noisy, BlogOptions(length="long"), SOURCES, TOPIC)  # MVP: both off
+    off = clean_outline(noisy, BlogOptions(length="long"), SOURCES, TOPIC)
     assert all(s.image_prompt is None and s.diagram_idea is None for s in off.sections)
 
     on = clean_outline(
@@ -285,14 +273,14 @@ def test_clean_outline_fixes_small_slips() -> None:
     messy = OutlineDraft(
         title="   ",
         sections=[
-            OutlineSectionDraft(heading="  ", key_points=["x"]),  # no heading: skipped
+            OutlineSectionDraft(heading="  ", key_points=["x"]),
             OutlineSectionDraft(
                 heading=" Basics ", key_points=[" a ", ""], source_ids=[3, 3, 1, 42]
             ),
         ],
     )
     outline = clean_outline(messy, OPTIONS, SOURCES, TOPIC)
-    assert outline.title == TOPIC  # empty title falls back to the topic
+    assert outline.title == TOPIC
     assert [(s.heading, s.key_points, s.source_ids) for s in outline.sections] == [
         ("Basics", ["a"], [3, 1])
     ]

@@ -65,25 +65,22 @@ def create_blog_runner(
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    # ---- startup (≈ code before server.listen in Node) ----
     settings = get_settings()
     storage = create_storage(settings.database_url.get_secret_value())
-    app.state.repository = storage.conversations  # chat code keeps using this name
+    app.state.repository = storage.conversations
     app.state.blog_repository = storage.blogs
     app.state.media = LocalMediaStorage(settings.media_dir)
     runner = create_blog_runner(settings, storage.blogs, app.state.media)
-    await runner.recover()  # blogs a restart left mid-job get a status the author can act on
+    await runner.recover()
     app.state.blog_runner = runner
     if settings.openai_api_key.get_secret_value():
         app.state.agent = build_agent(create_chat_model(settings), build_tools(settings))
     else:
-        # Dev without a key: everything works except /api/chat/stream (returns 503).
         app.state.agent = None
         logger.warning("OPENAI_API_KEY is not set: chat is disabled")
     yield
-    # ---- shutdown (≈ process.on("SIGTERM")) ----
-    await runner.shutdown()  # cancel background jobs before closing the connections
-    await storage.close()  # one shared connection pool for all repositories
+    await runner.shutdown()
+    await storage.close()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -101,7 +98,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if settings.app_env != "production" else None,
     )
 
-    # Starlette runs the LAST added middleware FIRST (outermost).
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -132,8 +128,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(conversations.router, prefix="/api")
     app.include_router(chat.router, prefix="/api")
     app.include_router(blogs.router, prefix="/api")
-    # Blog pictures: only the blogs/ folder is public (not the demo output next to it).
-    # check_dir=False: the folder appears with the first picture.
     app.mount(
         "/media/blogs",
         StaticFiles(directory=settings.media_dir / "blogs", check_dir=False),

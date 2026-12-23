@@ -30,7 +30,6 @@ class SecurityHeadersMiddleware:
             await self.app(scope, receive, send)
             return
 
-        # Swagger UI (/docs) needs scripts/styles; everything else is pure JSON/SSE.
         path: str = scope.get("path", "")
         extra = (
             []

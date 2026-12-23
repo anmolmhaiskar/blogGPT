@@ -24,7 +24,6 @@ def configure_langsmith(settings: Settings) -> bool:
     if settings.langsmith_tracing and not api_key:
         logger.warning("LANGSMITH_TRACING is on but LANGSMITH_API_KEY is empty: tracing disabled.")
 
-    # Always set it, so a stray LANGSMITH_TRACING in the shell can't enable tracing behind our back.
     os.environ["LANGSMITH_TRACING"] = "true" if enabled else "false"
     if not enabled:
         return False

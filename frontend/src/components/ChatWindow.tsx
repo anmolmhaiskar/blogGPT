@@ -34,7 +34,6 @@ export default function ChatWindow({
     setShowJump(!nearBottom);
   };
 
-  // Follow the stream while the user is near the bottom.
   useEffect(() => {
     const el = scrollRef.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;

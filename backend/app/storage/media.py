@@ -1,10 +1,10 @@
 """Where image *files* live. The `blog_images` table only stores each file's key.
 
-`MediaStorage` is the interface (a Protocol, like a TS interface). Today the files go to a
+`MediaStorage` is the interface (a Protocol). Today the files go to a
 local folder (`LocalMediaStorage`); in production you'd write `S3MediaStorage` with the same
 three methods and change one line in main.py. Nothing else changes.
 
-Keys look like "blogs/<blog_id>/<image_id>.png". JS parallel: an S3 object key.
+Keys look like "blogs/<blog_id>/<image_id>.png".
 """
 
 import asyncio
@@ -14,10 +14,9 @@ import uuid
 from pathlib import Path
 from typing import Literal, Protocol
 
-MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB: far above any generated image
+MAX_FILE_BYTES = 10 * 1024 * 1024
 
 _UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-# Only these exact shapes are allowed, so a key can never point outside our folder.
 _KEY_RE = re.compile(rf"blogs/{_UUID}/{_UUID}\.(png|jpg|webp)")
 _PREFIX_RE = re.compile(rf"blogs/{_UUID}/")
 
@@ -63,7 +62,6 @@ class LocalMediaStorage:
         if not pattern.fullmatch(key):
             raise InvalidMediaKeyError(f"invalid media key: {key!r}")
         path = (self._root / key).resolve()
-        # Belt and braces: even a valid-looking key must stay inside the root folder.
         if not path.is_relative_to(self._root):
             raise InvalidMediaKeyError(f"invalid media key: {key!r}")
         return path
@@ -72,8 +70,6 @@ class LocalMediaStorage:
         if len(data) > MAX_FILE_BYTES:
             raise ValueError(f"file too large: {len(data)} bytes")
         path = self._path(key, _KEY_RE)
-        # Disk I/O blocks; run it in a worker thread so the event loop keeps serving other
-        # requests. JS parallel: why Node has fs.promises.
         await asyncio.to_thread(_write_atomic, path, data)
 
     async def delete_prefix(self, prefix: str) -> None:
@@ -81,7 +77,7 @@ class LocalMediaStorage:
         await asyncio.to_thread(shutil.rmtree, path, ignore_errors=True)
 
     def url_for(self, key: str) -> str:
-        self._path(key, _KEY_RE)  # validate only
+        self._path(key, _KEY_RE)
         return f"{self._base_url}/{key}"
 
 

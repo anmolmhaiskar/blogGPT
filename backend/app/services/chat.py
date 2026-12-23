@@ -1,8 +1,7 @@
 """Chat business logic: history in → agent → streamed events out → reply saved.
 
-`stream_chat` is an *async generator* (`async def` + `yield`). Python's version of a JS
-`async function*`: the route loops over it with `async for` and sends each event to the
-browser as soon as it is produced.
+`stream_chat` is an *async generator* (`async def` + `yield`): the route loops over it
+with `async for` and sends each event to the browser as soon as it is produced.
 """
 
 import asyncio
@@ -38,9 +37,8 @@ from app.schemas.chat import (
 
 logger = logging.getLogger(__name__)
 
-TITLE_CHARS = 40  # same rule as the frontend's sidebar title
+TITLE_CHARS = 40
 
-# Keeps background tasks referenced until they finish (asyncio only holds weak references).
 _background_tasks: set[asyncio.Task[Any]] = set()
 
 
@@ -64,7 +62,7 @@ async def stream_chat(
         return
 
     reply_parts: list[str] = []
-    tool_calls: list[str] = []  # names, in call order: shows *what* the agent kept doing
+    tool_calls: list[str] = []
     started = time.monotonic()
     logger.info(
         "chat start conversation=%s history=%d regenerate=%s max_steps=%d",
@@ -78,7 +76,6 @@ async def stream_chat(
             {"messages": _to_langchain(history[-max_history:])},
             {
                 "recursion_limit": recursion_limit(max_steps),
-                # Show up in LangSmith: a readable run name and filterable tags/metadata.
                 "run_name": "chat",
                 "tags": ["convogpt"],
                 "metadata": {
@@ -96,8 +93,6 @@ async def stream_chat(
                     tool_calls.append(event.name)
                 yield event
     except asyncio.CancelledError:
-        # The browser disconnected (user pressed Stop). Keep what was already shown to them.
-        # Saved in a background task because this one is being cancelled.
         logger.info(
             "chat cancelled by client conversation=%s tools=%s", conversation_id, tool_calls
         )
@@ -167,7 +162,6 @@ def _to_langchain(history: list[Message]) -> list[BaseMessage]:
 def _to_events(mode: str, chunk: Any) -> list[StreamEvent]:
     """Translate LangGraph stream output into our small event vocabulary."""
     if mode == "messages":
-        # chunk = (message piece, metadata). Only text the LLM writes is a "token".
         piece, metadata = chunk
         if metadata.get("langgraph_node") == AGENT_NODE and isinstance(piece, AIMessageChunk):
             text = _text_of(piece.content)
@@ -175,13 +169,11 @@ def _to_events(mode: str, chunk: Any) -> list[StreamEvent]:
         return []
 
     if mode == "updates":
-        # chunk = {node_name: state_update} after a node finishes.
         events: list[StreamEvent] = []
         for node, update in chunk.items():
             for message in (update or {}).get("messages", []):
                 if node == AGENT_NODE and isinstance(message, AIMessage):
                     for call in message.tool_calls:
-                        # Arguments contain the user's words, so they are DEBUG-only.
                         logger.info("tool call: %s", call["name"])
                         logger.debug("tool call args: %s %s", call["name"], _clip(call["args"]))
                         events.append(ToolStartEvent(name=call["name"]))
@@ -206,7 +198,6 @@ def _clip(value: Any, limit: int = 300) -> str:
 
 
 def _text_of(content: str | list[Any]) -> str:
-    # Most models send a string; some send a list of parts like [{"type": "text", "text": "..."}].
     if isinstance(content, str):
         return content
     return "".join(
@@ -224,7 +215,7 @@ async def _save_reply(
             return await repo.add_messages(conversation_id, [NewMessage(Role.ASSISTANT, reply)])
         return await repo.get_conversation(conversation_id)
     except ConversationNotFoundError:
-        return None  # deleted while the reply was streaming
+        return None
 
 
 def _run_in_background(coro: Coroutine[Any, Any, Any]) -> None:

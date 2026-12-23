@@ -2,8 +2,6 @@ import type { ChatMessage, Conversation, Role, StreamEvent } from '../types/chat
 
 export const API_BASE = import.meta.env.VITE_API_BASE ?? '';
 
-// ---------- REST helpers ----------
-
 interface ServerConversation {
   id: string;
   title: string;
@@ -18,14 +16,11 @@ interface ServerMessage {
   created_at: string;
 }
 
-/** Every backend error looks like {"error": {"code": "...", "message": "..."}}. */
 async function errorMessage(res: Response): Promise<string> {
   try {
     const body = (await res.json()) as { error?: { message?: string } };
     if (body.error?.message) return body.error.message;
-  } catch {
-    // not JSON
-  }
+  } catch {}
   return `Request failed (HTTP ${res.status})`;
 }
 
@@ -64,18 +59,14 @@ export async function deleteConversation(id: string): Promise<void> {
   await request<void>(`/api/conversations/${id}`, { method: 'DELETE' });
 }
 
-// ---------- Streaming chat ----------
-
 interface StreamArgs {
   conversationId: string;
   message: string;
-  /** Re-answer the last user message instead of adding a new one. */
   regenerate?: boolean;
   signal: AbortSignal;
   onEvent: (event: StreamEvent) => void;
 }
 
-/** POST /api/chat/stream and read the SSE response. */
 export async function streamChat({
   conversationId,
   message,
@@ -98,7 +89,6 @@ export async function streamChat({
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    // SSE allows \r\n line endings too; normalise so splitting on "\n\n" always works.
     buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
     const frames = buffer.split('\n\n');
     buffer = frames.pop() ?? '';
@@ -108,12 +98,10 @@ export async function streamChat({
         .filter((l) => l.startsWith('data:'))
         .map((l) => l.slice(5).trim())
         .join('\n');
-      if (!data) continue; // e.g. keep-alive ping comments
+      if (!data) continue;
       try {
         onEvent(JSON.parse(data) as StreamEvent);
-      } catch {
-        // ignore malformed frame
-      }
+      } catch {}
     }
   }
 }

@@ -8,7 +8,6 @@ from typing import Annotated, Literal
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-# Tests / CI set CONVOGPT_DISABLE_DOTENV=1 so they never load real secrets from disk.
 ROOT_ENV_FILE: Path | None = (
     None
     if os.environ.get("CONVOGPT_DISABLE_DOTENV") == "1"
@@ -27,53 +26,37 @@ DEV_DATABASE_URL = f"postgresql+asyncpg://{DEV_DB_CREDENTIALS}localhost:5432/con
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT_ENV_FILE, extra="ignore")
 
-    # App
     app_env: Literal["development", "staging", "production"] = "development"
     log_level: str = "INFO"
     cors_origins: Annotated[list[str], NoDecode] = Field(default=["http://localhost:5173"])
 
-    # OpenAI
     openai_api_key: SecretStr = SecretStr("")
     openai_model: str = "gpt-4o-mini"
     openai_timeout_seconds: float = 60.0
 
-    # Tavily web search (optional: without a key the web_search tool is simply left out)
     tavily_api_key: SecretStr = SecretStr("")
     tavily_max_results: int = Field(default=5, ge=1, le=10)
 
-    # LangSmith tracing (optional, off by default). When on, every prompt, tool call and reply
-    # is sent to LangSmith's servers, so leave it off for anything sensitive.
     langsmith_tracing: bool = False
     langsmith_api_key: SecretStr = SecretStr("")
     langsmith_project: str = "convogpt"
-    langsmith_endpoint: str = (
-        ""  # only for non-default regions, e.g. https://eu.api.smith.langchain.com
-    )
+    langsmith_endpoint: str = ""
 
-    # Blog writer (docs/BLOG_AGENT_DESIGN.md)
-    blog_model: str = "gpt-4o-mini"  # research + outline (and, from Step 3, writing)
+    blog_model: str = "gpt-4o-mini"
     blog_max_sources: int = Field(default=12, ge=1, le=30)
     blog_results_per_query: int = Field(default=5, ge=1, le=10)
-    # Background jobs (research / writing) allowed at once: a cost guard against runaway clients.
     blog_max_running_jobs: int = Field(default=3, ge=1, le=20)
-    # Images (only when a blog is created with images on). gpt-image-1 was shut down in
-    # Oct 2026; the SDK suggests gpt-image-2.5-flare / -sunburst. Check OpenAI's pricing.
     blog_image_model: str = "gpt-image-2.5-flare"
     blog_image_quality: ImageQuality = "medium"
     blog_image_size: ImageSize = "1536x1024"
 
-    # Agent / request guardrails
     max_input_chars: int = 8000
     agent_max_steps: int = 10
-    # Only the most recent messages are sent to the LLM (cost + context-window guard).
     max_history_messages: int = 50
     max_request_bytes: int = 64 * 1024
 
-    # Database (SecretStr so the password never shows up in repr/logs)
-    # Local-dev default only; real deployments set DATABASE_URL.
     database_url: SecretStr = SecretStr(DEV_DATABASE_URL)
 
-    # Where generated images are saved (LocalMediaStorage). Ignored by git.
     media_dir: Path = BACKEND_DIR / "media"
 
     @field_validator("cors_origins", mode="before")

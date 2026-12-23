@@ -11,8 +11,6 @@ from app.core.config import get_settings
 class ChatRequest(BaseModel):
     conversation_id: uuid.UUID
     message: str = ""
-    # True = "regenerate the last answer": the server reuses the last user message
-    # it already has, so `message` is ignored.
     regenerate: bool = False
 
     @model_validator(mode="after")
@@ -26,9 +24,6 @@ class ChatRequest(BaseModel):
         if len(self.message) > limit:
             raise ValueError(f"message is longer than {limit} characters")
         return self
-
-
-# ---- Server-Sent Event payloads (must match `StreamEvent` in frontend/src/types/chat.ts) ----
 
 
 class TokenEvent(BaseModel):
@@ -47,7 +42,6 @@ class ToolEndEvent(BaseModel):
 
 
 class DoneEvent(BaseModel):
-    # camelCase field names here because the frontend's existing event type uses them.
     type: Literal["done"] = "done"
     conversationId: str  # noqa: N815
     updatedAt: str  # noqa: N815 - the frontend cache compares this with GET /api/conversations

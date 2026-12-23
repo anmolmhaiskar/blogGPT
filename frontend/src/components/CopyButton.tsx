@@ -17,9 +17,7 @@ export default function CopyButton({
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // clipboard unavailable
-    }
+    } catch {}
   };
 
   return (

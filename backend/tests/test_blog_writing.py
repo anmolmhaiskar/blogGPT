@@ -63,9 +63,9 @@ INTRO_PROMPT = "You write the introduction"
 CONCLUSION_PROMPT = "You write the conclusion"
 
 WRITER_RULES: list[tuple[str, Any]] = [
-    (INTRO_PROMPT, "Ever wondered how search *gets* you? [2]"),  # stray marker: stripped
+    (INTRO_PROMPT, "Ever wondered how search *gets* you? [2]"),
     (CONCLUSION_PROMPT, "Vectors make meaning searchable."),
-    (S1, "What a vector is\n\nA vector is a list of numbers [1]."),  # repeats its heading
+    (S1, "What a vector is\n\nA vector is a list of numbers [1]."),
     (S2, "## Inside the search\n\n\n\nSearch finds neighbours [2, 3]."),
     (S3, "They power RAG apps [4]."),
 ]
@@ -83,13 +83,8 @@ def make_deps(
     return deps, factory
 
 
-# ---------------------------------------------------------------------------
-# write_draft
-# ---------------------------------------------------------------------------
-
-
 async def test_write_draft_writes_every_section_then_the_frame() -> None:
-    deps, factory = make_deps(slow={S1: 0.05})  # section 1 finishes last
+    deps, factory = make_deps(slow={S1: 0.05})
     stages: list[str] = []
     finished: list[int] = []
 
@@ -104,7 +99,6 @@ async def test_write_draft_writes_every_section_then_the_frame() -> None:
     assert stages == [STAGE_WRITING_SECTIONS, STAGE_WRITING_FRAME]
     assert finished[-1] == 0 and sorted(finished) == [0, 1, 2]
     assert draft.title == OUTLINE.title
-    # Outline order, whatever order they finished in; bodies cleaned.
     assert [(s.heading, s.body) for s in draft.sections] == [
         ("What a vector is", "A vector is a list of numbers [1]."),
         ("How similarity search works", "### Inside the search\n\nSearch finds neighbours [2, 3]."),
@@ -112,7 +106,7 @@ async def test_write_draft_writes_every_section_then_the_frame() -> None:
     ]
     assert draft.intro == "Ever wondered how search *gets* you?"
     assert draft.conclusion == "Vectors make meaning searchable."
-    assert len(factory.model.prompts) == 5  # 3 sections + intro + conclusion
+    assert len(factory.model.prompts) == 5
 
 
 async def test_each_section_sees_only_its_own_sources_and_the_options() -> None:
@@ -124,11 +118,11 @@ async def test_each_section_sees_only_its_own_sources_and_the_options() -> None:
     assert "[1] Source 1" in first and "[2] Source 2" not in first
     second = model.texts(S2)[0]
     assert "[2] Source 2" in second and "[3] Docs" in second and "[1] Source 1" not in second
-    third = model.texts(S3)[0]  # no source_ids: gets all of them
+    third = model.texts(S3)[0]
     assert all(f"[{i}] " in third for i in (1, 2, 3, 4))
 
     assert "2. How similarity search works   <- this one" in second
-    assert "1. What a vector is\n" in second  # knows the other headings
+    assert "1. What a vector is\n" in second
     assert "- nearest neighbours" in second
     for needle in (
         "beginners",
@@ -142,10 +136,8 @@ async def test_each_section_sees_only_its_own_sources_and_the_options() -> None:
 
 
 async def test_word_budget_follows_section_depth() -> None:
-    # medium = 1200 words: sections share 1020 by weight brief 1 : deep 3 : standard 2.
     targets = word_targets(OPTIONS, ["brief", "deep", "standard"])
     assert (targets.sections, targets.intro, targets.conclusion) == ([170, 510, 340], 100, 80)
-    # Never below 80 words a section, even for a short 12-item listicle.
     tiny = word_targets(BlogOptions(length="short", format="listicle"), ["brief"] * 12)
     assert set(tiny.sections) == {80}
 
@@ -199,10 +191,6 @@ async def test_an_empty_reply_is_a_safe_error() -> None:
         await write_draft(deps, CTX)
 
 
-# ---------------------------------------------------------------------------
-# revise_draft
-# ---------------------------------------------------------------------------
-
 DRAFT = BlogDraft(
     title=OUTLINE.title,
     intro="Old intro.",
@@ -225,8 +213,8 @@ def planner(*edits: tuple[str, str], new_title: str | None = None) -> FakeStruct
 async def test_revise_rewrites_only_the_targeted_section_then_refreshes_the_frame() -> None:
     llm = planner(
         ("section 2", "Add a real-world example"),
-        ("section 9", "no such section"),  # dropped
-        ("Section 2: How similarity search works", "make it shorter"),  # merged
+        ("section 9", "no such section"),
+        ("Section 2: How similarity search works", "make it shorter"),
         new_title="  A   Punchier Title ",
     )
     rules = [
@@ -252,7 +240,7 @@ async def test_revise_rewrites_only_the_targeted_section_then_refreshes_the_fram
         "Body three [4].",
     ]
     assert (revised.intro, revised.conclusion) == ("New intro.", "New conclusion.")
-    assert len(factory.model.prompts) == 3  # one section + intro + conclusion
+    assert len(factory.model.prompts) == 3
 
     (section_prompt,) = factory.model.texts("Change requested: Add")
     assert "<current>\nBody two [2].\n</current>" in section_prompt
@@ -325,7 +313,7 @@ async def test_planner_failure_is_a_safe_error() -> None:
         ("section 1", "s0"),
         ("Section 3: Where they are used", "s2"),
         ("3", "s2"),
-        ("section 4", None),  # only 3 sections
+        ("section 4", None),
         ("section 0", None),
         ("the title", None),
     ],
@@ -333,10 +321,6 @@ async def test_planner_failure_is_a_safe_error() -> None:
 def test_parse_target(text: str, expected: str | None) -> None:
     assert parse_target(text, section_count=3) == expected
 
-
-# ---------------------------------------------------------------------------
-# Assembly and cleaning (pure)
-# ---------------------------------------------------------------------------
 
 LINK = {i: f"[[{i}]](https://s{i}.example/page)" for i in (1, 2, 3, 4)}
 
@@ -408,8 +392,8 @@ def test_count_words_ignores_markers() -> None:
     ("raw", "expected"),
     [
         ("```markdown\nHello **there**.\n```", "Hello **there**."),
-        ("**Basics:**\nText.", "Text."),  # repeated heading (bold) removed
-        ("## Basics\nText.", "Text."),  # repeated heading removed
+        ("**Basics:**\nText.", "Text."),
+        ("## Basics\nText.", "Text."),
         ("# Big\n## Medium\n### Small", "### Big\n### Medium\n### Small"),
         ("Code:\n```bash\n## not a heading\n```", "Code:\n```bash\n## not a heading\n```"),
         ("One.\n\n\n\nTwo.", "One.\n\nTwo."),
@@ -423,10 +407,6 @@ def test_clean_body_can_strip_citations_outside_code() -> None:
     raw = "A claim [1, 2] here [3].\n`list[1]` stays."
     assert clean_body(raw, strip_citations=True) == "A claim here.\n`list[1]` stays."
 
-
-# ---------------------------------------------------------------------------
-# Images: markers (where the writer put the picture) and assembly
-# ---------------------------------------------------------------------------
 
 IMG = "[[IMAGE: a map of dots grouped by meaning]]"
 
@@ -448,7 +428,7 @@ def test_missing_marker_goes_after_the_first_paragraph() -> None:
     body = "One.\nStill one.\n\nTwo."
     fixed = normalize_image_marker(body, wanted=True, fallback="  dots\n in space ")
     assert fixed == "One.\nStill one.\n\n[[IMAGE: dots in space]]\n\nTwo."
-    assert normalize_image_marker(body, wanted=True) == body  # nothing to describe it with
+    assert normalize_image_marker(body, wanted=True) == body
 
 
 def test_unwanted_markers_are_removed_but_code_is_untouched() -> None:
@@ -460,7 +440,7 @@ def test_unwanted_markers_are_removed_but_code_is_untouched() -> None:
 
 def test_paragraph_before_marker_is_the_pictures_context() -> None:
     body = f"Intro para.\n\nVectors **group** similar ideas [2].\n\n{IMG}\n\nLater."
-    assert paragraph_before_marker(body) == "Vectors group similar ideas."  # no markup
+    assert paragraph_before_marker(body) == "Vectors group similar ideas."
 
 
 def test_assembly_swaps_marker_for_the_picture_or_removes_it() -> None:
@@ -475,7 +455,7 @@ def test_assembly_swaps_marker_for_the_picture_or_removes_it() -> None:
 
     picture = "![dots \\[grouped\\]](/media/blogs/x/y.png)"
     assert f"## A\n\nPara [[1]](https://s1.example/page).\n\n{picture}\n\nMore." in md
-    assert "## B\n\nOther.\n\n## Conclusion" in md  # no picture made: marker gone
+    assert "## B\n\nOther.\n\n## Conclusion" in md
     assert "[[IMAGE" not in md
     assert count_words(draft) == count_words(
         BlogDraft(
@@ -534,7 +514,7 @@ async def test_only_sections_with_an_image_idea_are_asked_for_a_picture() -> Non
     assert len(factory.model.texts("This section gets ONE illustration")) == 1
     assert "dots clustering" in factory.model.texts(S2)[0]
     assert find_image_marker(draft.sections[1].body) == "dots pulled toward a query dot"
-    assert find_image_marker(draft.sections[0].body) is None  # no idea for it: stripped
+    assert find_image_marker(draft.sections[0].body) is None
     assert "[[IMAGE" not in draft.intro + draft.conclusion
 
 

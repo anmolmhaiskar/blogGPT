@@ -76,7 +76,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Children first: blog_images points at blogs.
     op.drop_index(op.f("ix_blog_images_blog_id"), table_name="blog_images")
     op.drop_table("blog_images")
     op.drop_index(op.f("ix_blogs_updated_at"), table_name="blogs")

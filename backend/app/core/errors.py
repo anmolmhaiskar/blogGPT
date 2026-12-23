@@ -61,7 +61,6 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def validation_error_handler(
         _request: Request, exc: RequestValidationError
     ) -> JSONResponse:
-        # Same shape as other errors, plus FastAPI's per-field details (like zod's issues).
         errors = jsonable_encoder(exc.errors(), exclude={"input", "ctx", "url"})
         first = errors[0]["msg"] if errors else "Invalid request."
         body = error_body("validation_error", first)

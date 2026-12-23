@@ -9,11 +9,9 @@ export interface ChatMessage {
 export interface Conversation {
   id: string;
   title: string;
-  /** Server's `updated_at`: changes whenever messages change. Used to validate the cache. */
   updatedAt: string;
 }
 
-/** Server-Sent Event payloads from POST /api/chat/stream */
 export type StreamEvent =
   | { type: 'token'; content: string }
   | { type: 'tool_start'; name: string }

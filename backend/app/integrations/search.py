@@ -1,6 +1,6 @@
 """Web search (Tavily), shared by the chat `web_search` tool and the blog research graph.
 
-`SearchClient` is the interface (a Protocol, like a TS interface). `tavily.AsyncTavilyClient`
+`SearchClient` is the interface (a Protocol). `tavily.AsyncTavilyClient`
 already matches it; tests pass a fake. To switch providers, write a class with the same
 `search()` method and return it from `create_search_client()`.
 """
@@ -9,13 +9,12 @@ from typing import Any, Literal, Protocol
 
 from app.core.config import Settings
 
-MAX_SNIPPET_CHARS = 500  # per result: keeps LLM prompts (and the bill) small
+MAX_SNIPPET_CHARS = 500
 SEARCH_TIMEOUT_SECONDS = 20.0
 SearchTopic = Literal["general", "news"]
 
 
 class SearchClient(Protocol):
-    # `timeout` is Tavily's own parameter name, so we keep it (ASYNC109 is about our own APIs).
     async def search(
         self,
         query: str,
@@ -39,7 +38,6 @@ def create_search_client(settings: Settings) -> SearchClient | None:
     api_key = settings.tavily_api_key.get_secret_value()
     if not api_key:
         return None
-    # Imported here so tests (and setups without a key) never load the HTTP client.
     from tavily import AsyncTavilyClient
 
     client: SearchClient = AsyncTavilyClient(api_key=api_key)

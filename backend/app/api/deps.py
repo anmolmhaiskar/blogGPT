@@ -1,8 +1,8 @@
 """Shared FastAPI dependencies.
 
 `Depends(get_repository)` is FastAPI's dependency injection: a route *declares* what it
-needs and FastAPI calls this function to supply it. Express parallel: middleware that sets
-`req.repo`, but explicit and easy to swap in tests with `app.dependency_overrides`.
+needs and FastAPI calls this function to supply it. Tests swap it with
+`app.dependency_overrides`.
 
 Both objects are created once at startup (see `lifespan` in main.py) and kept on `app.state`.
 """

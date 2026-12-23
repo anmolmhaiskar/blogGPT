@@ -3,7 +3,6 @@
 "The AI drafts loosely, code checks strictly": these classes have no hard limits, so one
 extra section or a stray citation doesn't fail the whole (paid) LLM call. Code in
 research.py then cleans a draft into the strict domain types (Outline, Source, ...).
-JS parallel: parse with a lenient zod schema, normalise, then validate with the strict one.
 
 The docstrings and Field descriptions are sent to the LLM as part of the JSON schema, so
 they are instructions too.

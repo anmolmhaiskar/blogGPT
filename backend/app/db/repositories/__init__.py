@@ -27,9 +27,6 @@ class Storage:
 
 
 def create_storage(database_url: str) -> Storage:
-    # Any SQL database: only DATABASE_URL changes.
-    # A non-SQL store: return e.g. MongoConversationRepository(...) / MongoBlogRepository(...)
-    # here instead.
     engine = create_engine(database_url)
     return Storage(
         conversations=SqlConversationRepository(engine),

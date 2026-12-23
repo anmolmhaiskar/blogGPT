@@ -25,7 +25,6 @@ from app.integrations.search import (
 
 logger = logging.getLogger(__name__)
 
-# Only these operators are allowed. We never call eval(): it would run arbitrary code.
 _BIN_OPS: dict[type[ast.operator], Callable[[float, float], float]] = {
     ast.Add: operator.add,
     ast.Sub: operator.sub,
@@ -40,13 +39,12 @@ _UNARY_OPS: dict[type[ast.unaryop], Callable[[float], float]] = {
     ast.USub: operator.neg,
 }
 MAX_EXPRESSION_CHARS = 200
-MAX_EXPONENT = 100  # stops "9**9**9"-style requests from eating the CPU
+MAX_EXPONENT = 100
 
 
 def _evaluate(node: ast.AST) -> float:
     if isinstance(node, ast.Expression):
         return _evaluate(node.body)
-    # bool is a subclass of int in Python, so exclude it explicitly (True + 1 is not maths).
     value = node.value if isinstance(node, ast.Constant) else None
     if isinstance(value, int | float) and not isinstance(value, bool):
         return float(value)
@@ -95,10 +93,6 @@ def get_current_time(timezone: str = "UTC") -> str:
 TOOLS: list[BaseTool] = [calculator, get_current_time]
 
 
-# ---------------------------------------------------------------------------
-# Web search (Tavily)
-# ---------------------------------------------------------------------------
-
 MAX_QUERY_CHARS = 400
 
 
@@ -136,7 +130,6 @@ def make_web_search_tool(client: SearchClient, max_results: int) -> BaseTool:
                 query, topic=topic, max_results=max_results, timeout=SEARCH_TIMEOUT_SECONDS
             )
         except Exception:
-            # Never crash the chat: the LLM gets a short error and can tell the user.
             logger.exception("web_search failed")
             return "Error: web search is unavailable right now"
         logger.info("web_search topic=%s results=%d", topic, len(response.get("results") or []))

@@ -8,16 +8,6 @@ import {
 } from '../api/client';
 import type { ChatMessage, Conversation } from '../types/chat';
 
-/**
- * The server is the source of truth; localStorage is a cache.
- *
- * - On load we fetch the conversation list (small: no messages) and compare each
- *   conversation's server `updatedAt` with `cachedAt[id]`, the `updatedAt` our cached
- *   messages belong to. Same → use the cache. Different/missing → drop it and refetch
- *   the messages lazily when that chat is opened.
- * - A finished stream's `done` event carries the new `updatedAt`, so a chat we just
- *   talked in stays cached without another request.
- */
 const KEY = 'convogpt:v1';
 
 interface Store {
@@ -37,21 +27,16 @@ function load(): Store {
         cachedAt: parsed.cachedAt ?? {},
       };
     }
-  } catch {
-    // corrupted storage: start fresh
-  }
+  } catch {}
   return { conversations: [], messages: {}, cachedAt: {} };
 }
 
 function save(store: Store) {
   try {
     localStorage.setItem(KEY, JSON.stringify(store));
-  } catch {
-    // quota exceeded: ignore
-  }
+  } catch {}
 }
 
-/** Replace the local list with the server's; keep only cached messages that are still current. */
 function reconcile(local: Store, server: Conversation[], keepId: string | null): Store {
   const conversations = [...server];
   const inFlight = keepId && local.conversations.find((c) => c.id === keepId);
@@ -80,7 +65,6 @@ export function useChat() {
   const abortRef = useRef<AbortController | null>(null);
   const streamingIdRef = useRef<string | null>(null);
 
-  // Persist only when not mid-stream (avoids writing on every token).
   const commit = useCallback((updater: (s: Store) => Store, persist: boolean) => {
     setStore((s) => {
       const next = updater(s);
@@ -89,15 +73,12 @@ export function useChat() {
     });
   }, []);
 
-  /** Pull the conversation list from the server. If the server is unreachable, keep the cache. */
   const sync = useCallback(
     async (signal?: AbortSignal) => {
       try {
         const server = await listConversations(signal);
         commit((s) => reconcile(s, server, streamingIdRef.current), true);
-      } catch {
-        // offline / backend down: the cached copy is still usable
-      }
+      } catch {}
     },
     [commit],
   );
@@ -108,7 +89,6 @@ export function useChat() {
     return () => ctrl.abort();
   }, [sync]);
 
-  // Lazily load messages for the open chat when the cache is missing or stale.
   const activeConv = store.conversations.find((c) => c.id === activeId);
   const activeVersion = activeConv?.updatedAt;
   const activeCachedAt = activeId ? store.cachedAt[activeId] : undefined;
@@ -126,9 +106,7 @@ export function useChat() {
           true,
         ),
       )
-      .catch(() => {
-        // aborted or offline: keep whatever we have
-      });
+      .catch(() => {});
     return () => ctrl.abort();
   }, [activeId, activeVersion, activeCachedAt, streaming, commit]);
 
@@ -208,10 +186,6 @@ export function useChat() {
         streamingIdRef.current = null;
         setStreaming(false);
         setTool(null);
-        // Mark what we have on screen as the cached version:
-        // - done: it matches the server's new updatedAt exactly.
-        // - stopped/failed: keep it for now (no flicker); the next sync sees the server's
-        //   newer updatedAt and refetches the saved version.
         commit((s) => {
           const version = finishedAt ?? s.conversations.find((c) => c.id === id)?.updatedAt ?? now;
           return {
@@ -275,7 +249,6 @@ export function useChat() {
         void _version;
         return { conversations: s.conversations.filter((c) => c.id !== id), messages, cachedAt };
       }, true);
-      // Optimistic: already gone locally. If the server call fails, re-sync restores the truth.
       deleteConversation(id).catch(() => void sync());
     },
     [activeId, stop, commit, sync],

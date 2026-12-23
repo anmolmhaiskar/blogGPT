@@ -5,7 +5,6 @@ import type { Mode } from './components/ModeSwitch';
 
 const modeFromHash = (): Mode => (window.location.hash === '#blogs' ? 'blogs' : 'chat');
 
-/** Two tools in one app: Chat and the Blog writer. The URL hash (#blogs) keeps the choice. */
 export default function App() {
   const [mode, setMode] = useState<Mode>(modeFromHash);
 

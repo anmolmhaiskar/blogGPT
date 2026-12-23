@@ -2,7 +2,6 @@
 
 Each event is one line `data: {...json...}` followed by a blank line, e.g.
     data: {"type": "token", "content": "Hel"}
-Express parallel: res.write(`data: ${JSON.stringify(evt)}\\n\\n`) in a loop.
 """
 
 from collections.abc import AsyncIterator
@@ -34,6 +33,4 @@ async def chat_stream(
         ):
             yield {"data": event.model_dump_json()}
 
-    # ping: a comment line every 15 s keeps proxies from closing a quiet connection.
-    # sep="\n": the library defaults to "\r\n"; the frontend splits events on "\n\n".
     return EventSourceResponse(events(), ping=15, sep="\n")

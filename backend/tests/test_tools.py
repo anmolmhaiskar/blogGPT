@@ -37,7 +37,7 @@ def test_calculator_maths(expression: str, expected: str) -> None:
 @pytest.mark.parametrize(
     "expression",
     [
-        "__import__('os').system('ls')",  # code execution: must be refused
+        "__import__('os').system('ls')",
         "abc",
         "True + 1",
         "2 ** 1000",
@@ -63,7 +63,7 @@ async def test_web_search_formats_results_compactly() -> None:
 
     assert result.startswith("[1] First\nURL: https://a.example\nAlpha news today")
     assert "[2] Second\nURL: https://b.example" in result
-    assert "x" * (MAX_SNIPPET_CHARS + 1) not in result  # long pages are cut
+    assert "x" * (MAX_SNIPPET_CHARS + 1) not in result
     assert client.queries[0]["query"] == "latest news"
     assert client.queries[0]["topic"] == "news"
     assert client.queries[0]["max_results"] == 3
@@ -79,14 +79,14 @@ async def test_web_search_rejects_bad_queries(query: str) -> None:
     client = FakeSearchClient(TAVILY_RESPONSE)
     web_search = make_web_search_tool(client, max_results=5)
     assert (await web_search.ainvoke({"query": query})).startswith("Error:")
-    assert client.queries == []  # never hit the API
+    assert client.queries == []
 
 
 async def test_web_search_failure_becomes_error_text() -> None:
     web_search = make_web_search_tool(FakeSearchClient(fail=True), max_results=5)
     result = await web_search.ainvoke({"query": "anything"})
     assert result == "Error: web search is unavailable right now"
-    assert "timed out" not in result  # internals never leak
+    assert "timed out" not in result
 
 
 def test_web_search_only_enabled_with_a_key() -> None:

@@ -31,7 +31,6 @@ MIGRATIONS = [_load(path) for path in sorted(VERSIONS.glob("*.py"))]
 
 @contextmanager
 def _operations(conn: sa.Connection) -> Iterator[None]:
-    # Same options as alembic/env.py: target_metadata gives constraints their real names.
     context = MigrationContext.configure(
         conn, opts={"render_as_batch": True, "target_metadata": Base.metadata}
     )
@@ -70,7 +69,7 @@ def test_0003_allows_awaiting_review_and_downgrades_cleanly() -> None:
             for migration in MIGRATIONS:
                 migration.upgrade()
         assert "'awaiting_review'" in _status_check_sql(conn)
-        _insert_blog(conn, "awaiting_review")  # allowed now
+        _insert_blog(conn, "awaiting_review")
 
         with _operations(conn):
             MIGRATIONS[-1].downgrade()
@@ -78,8 +77,8 @@ def test_0003_allows_awaiting_review_and_downgrades_cleanly() -> None:
         assert "'awaiting_review'" not in sql
         assert "draft" not in sql
         status, error = conn.exec_driver_sql("SELECT status, error FROM blogs").one()
-        assert status == "failed"  # moved out of the removed status
+        assert status == "failed"
         assert error
 
-        with pytest.raises(sa.exc.IntegrityError):  # the old constraint is back
+        with pytest.raises(sa.exc.IntegrityError):
             _insert_blog(conn, "awaiting_review")

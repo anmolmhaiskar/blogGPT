@@ -64,7 +64,7 @@ OUTLINE_DRAFT = OutlineDraft(
             heading="How search works",
             key_points=["neighbours"],
             source_ids=[2],
-            image_prompt="dots clustering by meaning",  # kept only when images are on
+            image_prompt="dots clustering by meaning",
         ),
         OutlineSectionDraft(heading="Where they are used", key_points=["RAG apps"]),
     ],
@@ -73,7 +73,7 @@ OUTLINE_DRAFT = OutlineDraft(
 S1, S2, S3 = (f"You are writing section {n}:" for n in (1, 2, 3))
 EDIT_MARK = "Change requested:"
 WRITER_RULES: list[tuple[str, Any]] = [
-    (EDIT_MARK, "Shorter now [2]."),  # edits first: an edit prompt also names its section
+    (EDIT_MARK, "Shorter now [2]."),
     ("You write the introduction", "Ever wondered how search finds meaning?"),
     ("You write the conclusion", "Vectors make meaning searchable."),
     (S1, "A vector is a list of numbers [1]."),
@@ -181,7 +181,6 @@ async def make_env(
             max_jobs=max_jobs,
         )
         runners.append(runner)
-        # The app serves /media/blogs from settings.media_dir: this test's own folder.
         app = create_app(Settings(_env_file=None, media_dir=media_dir))  # type: ignore[call-arg]
         app.dependency_overrides[get_blog_repository] = lambda: sqlite_blog_repo
         app.dependency_overrides[get_blog_runner] = lambda: runner
@@ -192,11 +191,6 @@ async def make_env(
     yield factory
     for runner in runners:
         await runner.shutdown()
-
-
-# ---------------------------------------------------------------------------
-# The whole flow
-# ---------------------------------------------------------------------------
 
 
 async def test_full_flow_create_research_edit_outline_write_and_approve(
@@ -214,7 +208,7 @@ async def test_full_flow_create_research_edit_outline_write_and_approve(
         TOPIC,
         "beginners",
     )
-    assert "draft" not in blog  # internal
+    assert "draft" not in blog
 
     blog = await env.settled(blog["id"])
     assert blog["status"] == "awaiting_approval"
@@ -227,7 +221,6 @@ async def test_full_flow_create_research_edit_outline_write_and_approve(
     assert [s["id"] for s in blog["sources"]] == [1, 2]
     assert (blog["stage"], blog["error"]) == (None, None)
 
-    # The author edits the outline: new title, drops a section, cites an unknown source.
     outline = blog["outline"]
     outline["title"] = "Vectors 101"
     outline["sections"] = outline["sections"][:2]
@@ -235,7 +228,7 @@ async def test_full_flow_create_research_edit_outline_write_and_approve(
     saved = await env.client.put(f"/api/blogs/{blog['id']}/outline", json=outline)
     assert saved.status_code == 200
     assert saved.json()["title"] == "Vectors 101"
-    assert saved.json()["outline"]["sections"][0]["source_ids"] == [1]  # unknown + dupes gone
+    assert saved.json()["outline"]["sections"][0]["source_ids"] == [1]
 
     approved = await env.approve(blog["id"])
     assert (approved.status_code, approved.json()["status"]) == (202, "writing")
@@ -245,7 +238,7 @@ async def test_full_flow_create_research_edit_outline_write_and_approve(
     content = blog["content_md"]
     assert content.startswith("# Vectors 101\n")
     assert "## What a vector is" in content and "## How search works" in content
-    assert "Where they are used" not in content  # the dropped section isn't written
+    assert "Where they are used" not in content
     assert "[[1]](https://a.example/intro)" in content
     assert "## References" in content
     assert (blog["revision_count"], blog["edits_left"], blog["stage"]) == (0, MAX_EDIT_ROUNDS, None)
@@ -273,7 +266,7 @@ async def test_edit_rewrites_only_the_targeted_section(make_env: EnvFactory) -> 
     assert (blog["revision_count"], blog["edits_left"]) == (1, MAX_EDIT_ROUNDS - 1)
     assert "Shorter now" in blog["content_md"]
     assert "Search finds the nearest neighbours" not in blog["content_md"]
-    assert "A vector is a list of numbers" in blog["content_md"]  # untouched
+    assert "A vector is a list of numbers" in blog["content_md"]
     assert blog["content_md"] != before
     planner_prompts = env.planner.prompts[EditPlanDraft]
     assert "make section 2 shorter" in "\n".join(str(m.content) for m in planner_prompts[-1])
@@ -288,7 +281,6 @@ async def test_reject_rewrites_everything_with_the_reason(make_env: EnvFactory) 
 
     blog = await env.settled(blog_id)
     assert (blog["status"], blog["revision_count"]) == ("awaiting_review", 1)
-    # Every writer call of the rewrite (3 sections + intro + conclusion) saw the reason.
     assert len(env.writer.texts('said: "too technical"')) == 5
 
 
@@ -299,7 +291,7 @@ async def test_progress_is_saved_while_writing(make_env: EnvFactory) -> None:
     await env.approve(blog_id)
 
     stages = set()
-    for _ in range(200):  # poll like the UI does, until sections 2 and 3 are done
+    for _ in range(200):
         stages.add((await env.get(blog_id))["stage"])
         if "writing_sections:2/3" in stages:
             break
@@ -307,11 +299,6 @@ async def test_progress_is_saved_while_writing(make_env: EnvFactory) -> None:
 
     assert "writing_sections:2/3" in stages
     assert (await env.settled(blog_id))["stage"] is None
-
-
-# ---------------------------------------------------------------------------
-# Limits, validation and conflicts
-# ---------------------------------------------------------------------------
 
 
 async def test_edit_limit(make_env: EnvFactory) -> None:
@@ -325,7 +312,7 @@ async def test_edit_limit(make_env: EnvFactory) -> None:
         assert refused.json()["error"]["code"] == "conflict"
         assert "Approve it or delete it" in refused.json()["error"]["message"]
     assert (await env.get(blog_id))["edits_left"] == 0
-    assert (await env.review(blog_id, "approve")).status_code == 200  # approving still works
+    assert (await env.review(blog_id, "approve")).status_code == 200
 
 
 @pytest.mark.parametrize(
@@ -345,7 +332,7 @@ async def test_bad_review_requests(
     response = await env.client.post(f"/api/blogs/{blog_id}/{path_suffix}", json=payload)
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "validation_error"
-    assert (await env.get(blog_id))["status"] == "awaiting_review"  # nothing started
+    assert (await env.get(blog_id))["status"] == "awaiting_review"
 
 
 @pytest.mark.parametrize(
@@ -381,21 +368,21 @@ async def test_transitions_out_of_order_are_conflicts(make_env: EnvFactory) -> N
     await env.runner.wait_idle()
     outline = (await env.get(blog_id))["outline"]
 
-    assert (await env.review(blog_id, "approve")).status_code == 409  # not written yet
+    assert (await env.review(blog_id, "approve")).status_code == 409
     assert (await env.approve(blog_id)).status_code == 202
-    second = await env.approve(blog_id)  # double click
+    second = await env.approve(blog_id)
     assert second.status_code == 409
     assert second.json()["error"]["message"] == (
         "This blog is writing, so it can't be approved right now."
     )
-    assert (await env.review(blog_id, "edit", "shorter")).status_code == 409  # still writing
+    assert (await env.review(blog_id, "edit", "shorter")).status_code == 409
     put = await env.client.put(f"/api/blogs/{blog_id}/outline", json=outline)
-    assert put.status_code == 409  # outline is locked once writing starts
+    assert put.status_code == 409
     assert (await env.client.post(f"/api/blogs/{blog_id}/retry")).status_code == 409
 
     await env.runner.wait_idle()
     assert (await env.review(blog_id, "approve")).status_code == 200
-    assert (await env.review(blog_id, "approve")).status_code == 409  # already done
+    assert (await env.review(blog_id, "approve")).status_code == 409
 
 
 async def test_unknown_blog_is_404_everywhere(make_env: EnvFactory) -> None:
@@ -427,7 +414,7 @@ async def test_without_keys_reads_work_but_ai_work_is_refused(make_env: EnvFacto
     assert (await env.get(str(existing.id)))["status"] == "researching"
     await env.repo.update_blog(existing.id, {"status": BlogStatus.AWAITING_APPROVAL})
     assert (await env.approve(str(existing.id))).status_code == 503
-    assert (await env.get(str(existing.id)))["status"] == "awaiting_approval"  # unchanged
+    assert (await env.get(str(existing.id)))["status"] == "awaiting_approval"
 
 
 async def test_too_many_jobs_at_once(make_env: EnvFactory) -> None:
@@ -438,16 +425,11 @@ async def test_too_many_jobs_at_once(make_env: EnvFactory) -> None:
     response = await env.client.post("/api/blogs", json={"topic": TOPIC})
     assert response.status_code == 429
     assert response.json()["error"]["code"] == "too_many_requests"
-    assert len(await env.repo.list_blogs()) == 1  # the refused blog was never created
+    assert len(await env.repo.list_blogs()) == 1
 
     search.gate.set()
     assert (await env.settled(first))["status"] == "awaiting_approval"
-    await env.create()  # room again
-
-
-# ---------------------------------------------------------------------------
-# Failures and recovery
-# ---------------------------------------------------------------------------
+    await env.create()
 
 
 async def test_research_failure_then_retry(make_env: EnvFactory) -> None:
@@ -457,7 +439,7 @@ async def test_research_failure_then_retry(make_env: EnvFactory) -> None:
 
     blog = await env.settled(blog_id)
     assert blog["status"] == "failed"
-    assert blog["error"] and "tavily" not in blog["error"].lower()  # safe message only
+    assert blog["error"] and "tavily" not in blog["error"].lower()
 
     search.fail = False
     retried = await env.client.post(f"/api/blogs/{blog_id}/retry")
@@ -481,7 +463,7 @@ async def test_first_draft_failure_then_retry_writes_again(make_env: EnvFactory)
 
     env.writer.rules = WRITER_RULES
     retried = await env.client.post(f"/api/blogs/{blog_id}/retry")
-    assert (retried.status_code, retried.json()["status"]) == (202, "writing")  # outline kept
+    assert (retried.status_code, retried.json()["status"]) == (202, "writing")
     assert (await env.settled(blog_id))["status"] == "awaiting_review"
 
 
@@ -494,16 +476,16 @@ async def test_failed_edit_keeps_the_previous_draft(make_env: EnvFactory) -> Non
     await env.review(blog_id, "edit", "make section 2 shorter")
     blog = await env.settled(blog_id)
 
-    assert blog["status"] == "awaiting_review"  # not failed: the draft is still good
+    assert blog["status"] == "awaiting_review"
     assert blog["content_md"] == before["content_md"]
-    assert blog["revision_count"] == 0  # a failed change doesn't use up an edit
+    assert blog["revision_count"] == 0
     assert blog["error"].startswith("Your change couldn't be applied:")
     assert "planner down" not in blog["error"]
 
     env.planner.replies[EditPlanDraft] = [EDIT_PLAN]
     await env.review(blog_id, "edit", "make section 2 shorter")
     blog = await env.settled(blog_id)
-    assert (blog["error"], blog["revision_count"]) == (None, 1)  # cleared by the next success
+    assert (blog["error"], blog["revision_count"]) == (None, 1)
 
 
 async def test_unexpected_crash_gives_a_generic_message(make_env: EnvFactory) -> None:
@@ -511,7 +493,6 @@ async def test_unexpected_crash_gives_a_generic_message(make_env: EnvFactory) ->
     blog_id = await env.create()
     await env.runner.wait_idle()
     await env.approve(blog_id)
-    # Not a WritingError: a bug, e.g. the assembler blowing up.
     original = env.repo.update_blog
     calls = {"n": 0}
 
@@ -544,14 +525,14 @@ async def test_delete_stops_a_running_job(make_env: EnvFactory, tmp_path: Path) 
     assert not media_file.exists()
     search.gate.set()
     await env.runner.wait_idle()
-    assert search.queries == []  # the job never got to search
+    assert search.queries == []
 
 
 async def test_shutdown_then_recover_after_restart(make_env: EnvFactory) -> None:
     search = GatedSearch()
     env = make_env(search=search)
     stuck_research = uuid.UUID(await env.create())
-    await env.runner.shutdown()  # server stops mid-research
+    await env.runner.shutdown()
     assert (await env.get(str(stuck_research)))["status"] == "researching"
 
     stuck_revision = await env.repo.create_blog(TOPIC, BlogOptions())
@@ -571,19 +552,14 @@ async def test_shutdown_then_recover_after_restart(make_env: EnvFactory) -> None
     done = await env.repo.create_blog("finished", BlogOptions())
     await env.repo.update_blog(done.id, {"status": BlogStatus.DONE})
 
-    fresh = make_env()  # "the next start"
+    fresh = make_env()
     await fresh.runner.recover()
 
     research = await fresh.get(str(stuck_research))
     assert (research["status"], research["error"]) == ("failed", INTERRUPTED)
     revision = await fresh.get(str(stuck_revision.id))
     assert (revision["status"], revision["error"]) == ("awaiting_review", EDIT_INTERRUPTED)
-    assert (await fresh.get(str(done.id)))["status"] == "done"  # untouched
-
-
-# ---------------------------------------------------------------------------
-# Images
-# ---------------------------------------------------------------------------
+    assert (await fresh.get(str(done.id)))["status"] == "done"
 
 
 async def images_blog(env: Env) -> str:
@@ -605,19 +581,17 @@ async def test_images_are_made_where_the_writer_placed_them(make_env: EnvFactory
     assert image["section_index"] == 1
     assert image["alt_text"] == "dots pulled toward a query dot"
     assert image["url"].startswith(f"/media/blogs/{blog_id}/") and image["url"].endswith(".png")
-    # In the article, right after the paragraph it illustrates:
     section = blog["content_md"].split("## How search works\n\n")[1].split("\n\n## ")[0]
     assert section == (
         "Search finds the nearest neighbours [[2]](https://b.example/ann).\n\n"
         f"![dots pulled toward a query dot]({image['url']})"
     )
 
-    # The prompt: short, specific, and about THIS spot in THIS post.
     (prompt,) = env.images.prompts
     assert 'titled "Vector Databases, Simply"' in prompt
     assert 'section "How search works"' in prompt
     assert "Show: dots pulled toward a query dot" in prompt
-    assert "Search finds the nearest neighbours" in prompt  # the paragraph before it
+    assert "Search finds the nearest neighbours" in prompt
     assert "No text" in prompt
     assert len(prompt) < 900
 
@@ -627,7 +601,7 @@ async def test_images_are_made_where_the_writer_placed_them(make_env: EnvFactory
 
 async def test_images_off_makes_no_pictures(make_env: EnvFactory) -> None:
     env = make_env()
-    blog_id = await env.create()  # images default to off
+    blog_id = await env.create()
     blog = await env.settled(blog_id)
     assert all(s["image_prompt"] is None for s in blog["outline"]["sections"])
     await env.approve(blog_id)
@@ -654,7 +628,7 @@ async def test_edits_and_rejects_keep_pictures_without_paying_again(make_env: En
     await env.review(blog_id, "reject", "too technical")
     rejected = await env.settled(blog_id)
 
-    assert len(env.images.prompts) == 1  # made once
+    assert len(env.images.prompts) == 1
     for blog in (edited, rejected):
         assert blog["status"] == "awaiting_review"
         assert f"]({url})" in blog["content_md"]

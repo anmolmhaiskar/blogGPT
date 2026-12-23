@@ -15,7 +15,7 @@ async def test_create_and_get(repo: SqlConversationRepository) -> None:
     fetched = await repo.get_conversation(cid)
     assert fetched == created
     assert fetched.title == "Hello"
-    assert fetched.updated_at.tzinfo is not None  # always timezone-aware, on every database
+    assert fetched.updated_at.tzinfo is not None
 
 
 async def test_create_twice_returns_existing(repo: SqlConversationRepository) -> None:
@@ -47,7 +47,7 @@ async def test_list_conversations_newest_first(repo: SqlConversationRepository) 
     older, newer = uuid.uuid4(), uuid.uuid4()
     await repo.create_conversation(older, "older")
     await repo.create_conversation(newer, "newer")
-    await repo.add_messages(older, [NewMessage(Role.USER, "bump")])  # older is now most recent
+    await repo.add_messages(older, [NewMessage(Role.USER, "bump")])
     assert [c.id for c in await repo.list_conversations()] == [older, newer]
 
 

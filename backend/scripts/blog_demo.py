@@ -100,7 +100,7 @@ async def make_pictures(
         prompt = image_prompt(draft.title, draft.sections[index], description)
         try:
             data = await deps.client.generate(prompt)
-        except Exception as exc:  # a picture is never worth stopping the demo for
+        except Exception as exc:
             print(f"  ✗ picture for section {index + 1} failed: {exc}")
             continue
         folder.mkdir(parents=True, exist_ok=True)
@@ -129,7 +129,7 @@ def ask(prompt: str) -> tuple[str, str]:
 
 async def main() -> int:
     args = parse_args()
-    logging.basicConfig(level=logging.WARNING)  # keep the output readable
+    logging.basicConfig(level=logging.WARNING)
     options = BlogOptions(
         audience=args.audience,
         tone=args.tone,

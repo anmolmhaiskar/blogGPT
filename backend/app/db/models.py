@@ -51,7 +51,6 @@ class ConversationRow(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
     title: Mapped[str] = mapped_column(String(TITLE_MAX_LENGTH))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    # Indexed: the sidebar sorts by it, and the frontend cache compares it.
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, index=True
     )
@@ -68,7 +67,7 @@ class MessageRow(Base):
         Enum(
             Role,
             name="message_role",
-            native_enum=False,  # VARCHAR + CHECK: works on every database
+            native_enum=False,
             create_constraint=True,
             length=16,
             values_callable=lambda enum: [member.value for member in enum],
@@ -78,12 +77,6 @@ class MessageRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
-# ---------------------------------------------------------------------------
-# Blog Writer (docs/BLOG_AGENT_DESIGN.md)
-# ---------------------------------------------------------------------------
-
-# Generic JSON (not Postgres-only JSONB). none_as_null: Python None is stored as SQL NULL,
-# not as the JSON text "null", so "IS NULL" means "not set yet" on every database.
 NullableJSON = JSON(none_as_null=True)
 
 
@@ -97,25 +90,22 @@ class BlogRow(Base):
         Enum(
             BlogStatus,
             name="blog_status",
-            native_enum=False,  # VARCHAR + CHECK, like messages.role
+            native_enum=False,
             create_constraint=True,
             length=32,
             values_callable=lambda enum: [member.value for member in enum],
         )
     )
     stage: Mapped[str | None] = mapped_column(String(40))
-    # JSON values are always replaced whole by the repository, never edited in place:
-    # SQLAlchemy does not notice `row.outline["title"] = ...`, so that would silently not save.
     options: Mapped[dict[str, Any]] = mapped_column(JSON)
     outline: Mapped[dict[str, Any] | None] = mapped_column(NullableJSON)
     sources: Mapped[list[dict[str, Any]] | None] = mapped_column(NullableJSON)
     content_md: Mapped[str] = mapped_column(Text, default="")
-    draft: Mapped[dict[str, Any] | None] = mapped_column(NullableJSON)  # BlogDraft (0003)
+    draft: Mapped[dict[str, Any] | None] = mapped_column(NullableJSON)
     evaluation: Mapped[dict[str, Any] | None] = mapped_column(NullableJSON)
     revision_count: Mapped[int] = mapped_column(Integer, default=0)
-    error: Mapped[str | None] = mapped_column(Text)  # safe to show the user; details go to logs
+    error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    # Indexed: the blogs list sorts by it (and the frontend can cache by it, like chat).
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, index=True
     )

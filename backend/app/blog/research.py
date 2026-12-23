@@ -44,13 +44,11 @@ from app.integrations.search import SEARCH_TIMEOUT_SECONDS, clean_snippet
 
 logger = logging.getLogger(__name__)
 
-# Node names (also used to report progress).
 PLAN_NODE = "plan_queries"
 SEARCH_NODE = "search"
 MERGE_NODE = "merge_sources"
 OUTLINE_NODE = "make_outline"
 
-# Stage names shown to the user (saved to blogs.stage in Step 6).
 STAGE_PLANNING = "planning"
 STAGE_SEARCHING = "searching"
 STAGE_OUTLINING = "outlining"
@@ -75,11 +73,6 @@ class ResearchResult:
     outline: Outline
     queries: list[SearchQuery]
     failed_queries: list[str]
-
-
-# ---------------------------------------------------------------------------
-# Pure helpers (no I/O): easy to unit-test
-# ---------------------------------------------------------------------------
 
 
 def clean_queries(plan: SearchPlan, topic: str) -> list[SearchQuery]:
@@ -151,7 +144,6 @@ def clean_outline(
             OutlineSection(
                 heading=heading,
                 key_points=[p.strip() for p in draft_section.key_points if p.strip()],
-                # dict.fromkeys: de-duplicate but keep the order.
                 source_ids=list(
                     dict.fromkeys(i for i in draft_section.source_ids if i in valid_ids)
                 ),
@@ -220,11 +212,6 @@ def outliner_messages(topic: str, options: BlogOptions, sources: list[Source]) -
     ]
 
 
-# ---------------------------------------------------------------------------
-# The graph
-# ---------------------------------------------------------------------------
-
-
 def build_research_graph(deps: ResearchDeps) -> ResearchGraph:
     """Wire the nodes together. Nodes are closures over `deps` (real or fake)."""
 
@@ -239,8 +226,6 @@ def build_research_graph(deps: ResearchDeps) -> ResearchGraph:
         return {"queries": queries}
 
     def dispatch_searches(state: ResearchState) -> list[Send]:
-        # Fan-out: one `search` branch per query, run in parallel. The number of branches
-        # is decided now, at run time. JS parallel: Promise.all(queries.map(search)).
         return [Send(SEARCH_NODE, SearchTask(query=q)) for q in state["queries"]]
 
     async def search(task: SearchTask) -> ResearchState:
@@ -253,7 +238,6 @@ def build_research_graph(deps: ResearchDeps) -> ResearchGraph:
                 timeout=SEARCH_TIMEOUT_SECONDS,
             )
         except Exception:
-            # One failed search must not sink the others: record it and carry on.
             logger.exception("blog research: search failed")
             return {"failed_queries": [query.text]}
         hits: list[SearchHit] = [
@@ -278,7 +262,6 @@ def build_research_graph(deps: ResearchDeps) -> ResearchGraph:
             len(state.get("failed_queries", [])),
         )
         if not sources:
-            # Writing an outline without research would mean made-up facts: stop here.
             raise ResearchError("No sources found for this topic. Try rephrasing it.")
         return {"sources": sources}
 
@@ -292,20 +275,17 @@ def build_research_graph(deps: ResearchDeps) -> ResearchGraph:
 
     graph = StateGraph(ResearchState)
     graph.add_node(PLAN_NODE, plan_queries)
-    # `search` gets a small SearchTask from Send, not the whole state: tell LangGraph so.
     graph.add_node(SEARCH_NODE, search, input_schema=SearchTask)  # type: ignore[arg-type]
     graph.add_node(MERGE_NODE, merge_sources)
     graph.add_node(OUTLINE_NODE, make_outline)
     graph.add_edge(START, PLAN_NODE)
     graph.add_conditional_edges(PLAN_NODE, dispatch_searches, [SEARCH_NODE])
-    # merge_sources waits for every parallel search branch to finish.
     graph.add_edge(SEARCH_NODE, MERGE_NODE)
     graph.add_edge(MERGE_NODE, OUTLINE_NODE)
     graph.add_edge(OUTLINE_NODE, END)
     return graph.compile()
 
 
-# What the user sees next, after each node finishes.
 _NEXT_STAGE = {PLAN_NODE: STAGE_SEARCHING, MERGE_NODE: STAGE_OUTLINING}
 
 
@@ -329,7 +309,6 @@ async def run_research(
     state: dict[str, Any] = {}
     await report(STAGE_PLANNING)
     try:
-        # "updates": which node just finished (for progress); "values": the full state.
         async for mode, chunk in graph.astream(
             {"topic": topic, "options": options},
             stream_mode=["updates", "values"],

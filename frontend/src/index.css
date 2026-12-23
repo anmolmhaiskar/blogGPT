@@ -44,7 +44,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* slim dark scrollbars */
 * {
   scrollbar-width: thin;
   scrollbar-color: #424242 transparent;

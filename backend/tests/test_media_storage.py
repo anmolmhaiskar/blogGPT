@@ -19,10 +19,10 @@ async def test_save_writes_the_file(tmp_path: Path) -> None:
     key = blog_image_key(BLOG, uuid.uuid4())
 
     await media.save(key, b"png-bytes")
-    await media.save(key, b"new-bytes")  # replacing is fine
+    await media.save(key, b"new-bytes")
 
     assert (tmp_path / key).read_bytes() == b"new-bytes"
-    assert not list((tmp_path / blog_prefix(BLOG)).glob(".*.tmp"))  # no temp files left
+    assert not list((tmp_path / blog_prefix(BLOG)).glob(".*.tmp"))
 
 
 def test_url_for(tmp_path: Path) -> None:
@@ -37,7 +37,7 @@ async def test_delete_prefix_removes_only_that_blog(tmp_path: Path) -> None:
     await media.save(blog_image_key(other, uuid.uuid4()), b"b")
 
     await media.delete_prefix(blog_prefix(BLOG))
-    await media.delete_prefix(blog_prefix(BLOG))  # deleting twice is harmless
+    await media.delete_prefix(blog_prefix(BLOG))
 
     assert not (tmp_path / blog_prefix(BLOG)).exists()
     assert (tmp_path / blog_prefix(other)).exists()

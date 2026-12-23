@@ -5,12 +5,10 @@ import ModeSwitch, { type Mode } from './ModeSwitch';
 import Sidebar from './Sidebar';
 import { useChat } from '../hooks/useChat';
 
-/** The chat screen (unchanged; was App.tsx before the blog writer was added). */
 export default function ChatApp({ onMode }: { onMode: (mode: Mode) => void }) {
   const chat = useChat();
   const [open, setOpen] = useState(() => window.innerWidth >= 768);
 
-  // On mobile, picking a chat should reveal the conversation.
   const closeOnMobile = () => {
     if (window.innerWidth < 768) setOpen(false);
   };

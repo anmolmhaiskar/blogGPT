@@ -1,4 +1,4 @@
-"""Request/response shapes for /api/blogs (Pydantic ≈ zod)."""
+"""Request/response shapes for /api/blogs."""
 
 import uuid
 from collections.abc import Callable
@@ -59,11 +59,11 @@ class BlogOut(BaseModel):
     topic: str
     title: str
     status: BlogStatus
-    stage: str | None  # progress while researching/writing, e.g. "writing_sections:2/5"
+    stage: str | None
     options: BlogOptions
     outline: Outline | None
     sources: list[Source]
-    content_md: str  # image links in it are relative ("/media/blogs/..."), like `images[].url`
+    content_md: str
     images: list[BlogImageOut]
     revision_count: int
     edits_left: int

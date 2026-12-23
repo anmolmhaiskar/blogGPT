@@ -76,14 +76,8 @@ def _require_capacity(runner: BlogRunner) -> None:
         raise TooManyRequestsError(BUSY)
 
 
-# A new job always starts with a clean slate: no old error, no old progress.
 def _start(status: BlogStatus) -> BlogPatch:
     return {"status": status, "stage": None, "error": None}
-
-
-# ---------------------------------------------------------------------------
-# Reads
-# ---------------------------------------------------------------------------
 
 
 async def list_blogs(repo: BlogRepository) -> list[BlogSummary]:
@@ -97,11 +91,6 @@ async def get_blog(repo: BlogRepository, blog_id: uuid.UUID) -> Blog:
     return blog
 
 
-# ---------------------------------------------------------------------------
-# Transitions
-# ---------------------------------------------------------------------------
-
-
 async def create_blog(
     repo: BlogRepository, runner: BlogRunner, topic: str, options: BlogOptions
 ) -> Blog:
@@ -111,7 +100,7 @@ async def create_blog(
             "Images are not configured (set OPENAI_API_KEY). Turn images off to continue."
         )
     _require_capacity(runner)
-    blog = await repo.create_blog(topic, options)  # starts as `researching`
+    blog = await repo.create_blog(topic, options)
     runner.start_research(blog.id)
     return blog
 
@@ -202,7 +191,7 @@ async def retry(repo: BlogRepository, runner: BlogRunner, blog_id: uuid.UUID) ->
 async def delete_blog(
     repo: BlogRepository, runner: BlogRunner, media: MediaStorage, blog_id: uuid.UUID
 ) -> None:
-    await runner.cancel(blog_id)  # stop paying for work nobody will see
+    await runner.cancel(blog_id)
     if not await repo.delete_blog(blog_id):
         raise NotFoundError(NOT_FOUND)
     await media.delete_prefix(blog_prefix(blog_id))

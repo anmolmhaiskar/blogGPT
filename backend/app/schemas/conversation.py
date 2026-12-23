@@ -1,4 +1,4 @@
-"""Request/response shapes for /api/conversations (Pydantic ≈ zod)."""
+"""Request/response shapes for /api/conversations."""
 
 import uuid
 from datetime import datetime
@@ -11,7 +11,6 @@ from app.domain import Role
 
 
 class ConversationOut(BaseModel):
-    # from_attributes: build it straight from our dataclasses (ConversationOut.model_validate(c)).
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
@@ -30,7 +29,6 @@ class MessageOut(BaseModel):
 
 
 class RenameConversationIn(BaseModel):
-    # strip_whitespace runs first, so "   " becomes "" and then fails min_length.
     title: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=TITLE_MAX_LENGTH)
     ]

@@ -2,7 +2,6 @@ import { ChatIcon, DocIcon } from './icons';
 
 export type Mode = 'chat' | 'blogs';
 
-/** Chat | Blogs, at the top of each sidebar. */
 export default function ModeSwitch({
   mode,
   onChange,

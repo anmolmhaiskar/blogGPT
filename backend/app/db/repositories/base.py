@@ -3,9 +3,6 @@
 To store data somewhere else (MongoDB, DynamoDB, ...), write a new class with these methods
 and return it from `create_storage()` in `app/db/repositories/__init__.py`.
 Nothing else in the app changes.
-
-`Protocol` is Python's version of a TypeScript `interface`: any class with matching
-methods fits; it doesn't have to inherit from it (structural typing, like TS).
 """
 
 import uuid

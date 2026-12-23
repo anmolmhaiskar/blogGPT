@@ -52,28 +52,25 @@ logger = logging.getLogger(__name__)
 
 SECTION_NODE = "write_section"
 
-# Stage names shown to the user (saved to blogs.stage in Step 4).
 STAGE_WRITING_SECTIONS = "writing_sections"
 STAGE_WRITING_FRAME = "writing_intro_conclusion"
 STAGE_PLANNING_EDITS = "planning_edits"
 STAGE_REVISING = "revising"
 
-# Edit targets: "s0".."sN" for sections, plus these two.
 INTRO = "intro"
 CONCLUSION = "conclusion"
 
-# Word budget: sections share 85% (by depth), the intro and conclusion get the rest.
 SECTIONS_SHARE = 0.85
 INTRO_SHARE = 0.08
 CONCLUSION_SHARE = 0.07
 DEPTH_WEIGHT: dict[Depth, int] = {"brief": 1, "standard": 2, "deep": 3}
 MIN_SECTION_WORDS = 80
 
-MAX_INSTRUCTION_CHARS = 2000  # the author's whole edit request / reject reason
-MAX_EDIT_CHARS = 1000  # one part's instruction, after planning
-MAX_EDIT_ROUNDS = 5  # enforced by the runner (Step 4) with blogs.revision_count
-FRAME_PREVIEW_CHARS = 1000  # how much of each section the intro/conclusion writer sees
-PLAN_PREVIEW_CHARS = 200  # how much of each part the edit planner sees
+MAX_INSTRUCTION_CHARS = 2000
+MAX_EDIT_CHARS = 1000
+MAX_EDIT_ROUNDS = 5
+FRAME_PREVIEW_CHARS = 1000
+PLAN_PREVIEW_CHARS = 200
 
 OnStage = Callable[[str], Awaitable[None]]
 OnSectionDone = Callable[[int, WrittenSection], Awaitable[None]]
@@ -96,7 +93,7 @@ class WritingContext:
 
 @dataclass(frozen=True, slots=True)
 class WordTargets:
-    sections: list[int]  # one per outline section
+    sections: list[int]
     intro: int
     conclusion: int
 
@@ -123,19 +120,13 @@ class EditPlan:
     new_title: str | None
 
 
-# ---------------------------------------------------------------------------
-# Pure helpers (no I/O): easy to unit-test
-# ---------------------------------------------------------------------------
-
 _FENCE_RE = re.compile(r"^\s*(```|~~~)")
 _WRAPPED_RE = re.compile(r"^```(?:markdown|md)?[ \t]*\n(.*)\n```$", re.DOTALL | re.IGNORECASE)
 _BIG_HEADING_RE = re.compile(r"^#{1,2}(?=\s)")
 _INLINE_CODE_RE = re.compile(r"(`[^`\n]*`)")
-# A citation marker: [2] or [1, 3]. Not part of a link ([2](url)) or an already linked [[2]].
 _MARKER_RE = re.compile(r"(?P<pre>[ \t]*)(?<!\[)\[(?P<ids>\d+(?:\s*,\s*\d+)*)\](?!\()")
-_WORD_RE = re.compile(r"\w+(?:['\u2019-]\w+)*")  # it's and well-known count as one word
+_WORD_RE = re.compile(r"\w+(?:['\u2019-]\w+)*")
 _NUMBER_RE = re.compile(r"\d+")
-# Where a picture goes: [[IMAGE: what it shows]]. The writer places it; code swaps it.
 _IMAGE_RE = re.compile(r"\[\[\s*IMAGE\s*:\s*(?P<desc>[^\]\n]*?)\s*\]\]", re.IGNORECASE)
 MAX_IMAGE_DESCRIPTION = 300
 
@@ -168,7 +159,7 @@ def _map_prose(text: str, fn: Callable[[str], str]) -> str:
         elif in_fence:
             out.append(line)
         else:
-            parts = _INLINE_CODE_RE.split(line)  # odd indexes are the `code` spans
+            parts = _INLINE_CODE_RE.split(line)
             out.append("".join(p if i % 2 else fn(p) for i, p in enumerate(parts)))
     return "\n".join(out)
 
@@ -218,7 +209,6 @@ def clean_body(text: str, heading: str | None = None, *, strip_citations: bool =
 
 
 def _link_target(url: str) -> str:
-    # <...> lets a URL with spaces or parentheses sit safely inside (...).
     return f"<{url}>" if re.search(r"[\s()]", url) else url
 
 
@@ -252,9 +242,6 @@ def _escape_title(title: str) -> str:
     return title
 
 
-# ---- image markers ----
-
-
 def image_marker(description: str) -> str:
     return f"[[IMAGE: {_one_line(description, MAX_IMAGE_DESCRIPTION)}]]"
 
@@ -285,7 +272,7 @@ def normalize_image_marker(body: str, *, wanted: bool, fallback: str | None = No
     description = find_image_marker(body) or (_one_line(fallback or "", MAX_IMAGE_DESCRIPTION))
     lines: list[str] = []
     insert_at: int | None = None
-    inline = False  # written inside a paragraph (not on its own line)
+    inline = False
     in_fence = False
     for line in body.split("\n"):
         if _FENCE_RE.match(line):
@@ -303,9 +290,9 @@ def normalize_image_marker(body: str, *, wanted: bool, fallback: str | None = No
 
     if not (wanted and description):
         return _tidy_blank_lines(lines)
-    if insert_at is None:  # writer forgot: after the first paragraph
+    if insert_at is None:
         insert_at = _end_of_paragraph(lines, 0)
-    elif inline:  # never split the paragraph it was written in
+    elif inline:
         insert_at = _end_of_paragraph(lines, max(0, insert_at - 1))
     lines[insert_at:insert_at] = ["", image_marker(description), ""]
     return _tidy_blank_lines(lines)
@@ -425,7 +412,7 @@ def parse_target(text: str, section_count: int) -> str | None:
         return CONCLUSION
     number = _NUMBER_RE.search(target)
     if number and ("section" in target or target.startswith("s") or target.isdigit()):
-        n = int(number.group())  # the planner sees sections numbered from 1
+        n = int(number.group())
         if 1 <= n <= section_count:
             return f"s{n - 1}"
     return None
@@ -458,11 +445,6 @@ def _section_index(target: str) -> int | None:
 def _preview(text: str, limit: int) -> str:
     flat = " ".join(text.split())
     return flat if len(flat) <= limit else flat[:limit].rsplit(" ", 1)[0] + " …"
-
-
-# ---------------------------------------------------------------------------
-# Prompts
-# ---------------------------------------------------------------------------
 
 
 def _keywords(options: BlogOptions) -> str:
@@ -576,11 +558,6 @@ def edit_planner_messages(draft: BlogDraft, instructions: str) -> list[BaseMessa
     ]
 
 
-# ---------------------------------------------------------------------------
-# Writers
-# ---------------------------------------------------------------------------
-
-
 async def write_unit(
     deps: WritingDeps,
     ctx: WritingContext,
@@ -622,10 +599,9 @@ async def write_unit(
         raise WritingError(f"The AI couldn't write {what}. Please try again.") from exc
 
     text = reply.text if isinstance(reply, BaseMessage) else str(reply)
-    # Only sections cite; a stray [n] in the intro/conclusion is removed.
     no_citations = index is None or not ctx.options.citations
     body = clean_body(text, heading, strip_citations=no_citations)
-    if index is None:  # pictures only go in sections
+    if index is None:
         body = normalize_image_marker(body, wanted=False)
     else:
         idea = ctx.outline.sections[index].image_prompt if ctx.options.images else None
@@ -657,8 +633,6 @@ def build_sections_graph(
         return {"written": [IndexedSection(index=index, section=section)]}
 
     graph = StateGraph(WritingState)
-    # LangGraph's add_node stubs reject typed-dict Send inputs; mypy reports it under one code
-    # or the other depending on its cache, hence both.
     graph.add_node(SECTION_NODE, write_section, input_schema=SectionTask)  # type: ignore[arg-type, call-overload, unused-ignore]
     graph.add_conditional_edges(START, dispatch, [SECTION_NODE])
     graph.add_edge(SECTION_NODE, END)
@@ -692,7 +666,7 @@ async def write_frame(
     *,
     guidance: str | None = None,
 ) -> tuple[str, str]:
-    """The intro and conclusion, in parallel (asyncio.gather ≈ Promise.all)."""
+    """The intro and conclusion, in parallel."""
     intro, conclusion = await asyncio.gather(
         write_unit(deps, ctx, INTRO, sections=sections, guidance=guidance),
         write_unit(deps, ctx, CONCLUSION, sections=sections, guidance=guidance),
@@ -729,11 +703,6 @@ async def write_draft(
     else:
         (intro, conclusion), _ = await asyncio.gather(frame, after_sections(sections))
     return BlogDraft(title=ctx.outline.title, intro=intro, sections=sections, conclusion=conclusion)
-
-
-# ---------------------------------------------------------------------------
-# Revising (the author's "edit" in the review)
-# ---------------------------------------------------------------------------
 
 
 async def apply_edits(

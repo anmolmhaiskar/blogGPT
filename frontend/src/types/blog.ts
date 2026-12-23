@@ -1,5 +1,3 @@
-/** Shapes of /api/blogs (see backend/app/schemas/blog.py). */
-
 export type BlogStatus =
   | 'researching'
   | 'awaiting_approval'
@@ -60,7 +58,6 @@ export interface Blog {
   topic: string;
   title: string;
   status: BlogStatus;
-  /** Progress while busy, e.g. "writing_sections:2/5". */
   stage: string | null;
   options: BlogOptions;
   outline: Outline | null;
@@ -82,7 +79,6 @@ export interface BlogSummary {
   updated_at: string;
 }
 
-/** Statuses with a background job running: poll while in one of these. */
 export const BUSY_STATUSES: readonly BlogStatus[] = ['researching', 'writing'];
 
 export const MAX_SECTIONS = 12;

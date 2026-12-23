@@ -28,6 +28,5 @@ export const retryBlog = (id: string) => request<Blog>(`/api/blogs/${id}/retry`,
 
 export const deleteBlog = (id: string) => request<void>(`/api/blogs/${id}`, { method: 'DELETE' });
 
-/** Image links in the Markdown are relative to the backend ("/media/blogs/..."). */
 export const mediaUrl = (src: string | undefined): string | undefined =>
   src?.startsWith('/media/') ? `${API_BASE}${src}` : src;

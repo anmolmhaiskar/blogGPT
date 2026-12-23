@@ -24,7 +24,6 @@ down_revision: str | Sequence[str] | None = "0002"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-# Name from the models' naming convention: ck_<table>_<enum name>.
 STATUS_CHECK = "ck_blogs_blog_status"
 OLD_STATUSES = ("researching", "awaiting_approval", "writing", "evaluating", "done", "failed")
 NEW_STATUSES = (*OLD_STATUSES[:3], "awaiting_review", *OLD_STATUSES[3:])
@@ -42,7 +41,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Rows in the new status would break the old constraint: mark them failed first.
     op.execute(
         sa.text(
             "UPDATE blogs SET status = 'failed', "

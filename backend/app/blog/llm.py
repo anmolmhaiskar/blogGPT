@@ -1,7 +1,6 @@
 """One helper for every structured-output call in the blog writer (research and editing).
 
 Structured output = the LLM fills in a Pydantic class instead of writing free text.
-JS parallel: calling an API that must return JSON matching a zod schema, then `schema.parse`.
 """
 
 import logging

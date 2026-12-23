@@ -12,7 +12,6 @@ import {
 import type { Blog, BlogOptions, BlogSummary, Outline, ReviewAction } from '../types/blog';
 import { BUSY_STATUSES } from '../types/blog';
 
-/** How often to ask "how far along is it?" while research or writing runs. */
 const POLL_MS = 2000;
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
@@ -25,18 +24,13 @@ const toSummary = (b: Blog): BlogSummary => ({
   updated_at: b.updated_at,
 });
 
-/**
- * Blogs list + the open blog. The slow work runs on the server; while a blog is
- * `researching` or `writing` we poll GET /api/blogs/{id} every 2 s for its status and stage.
- */
 export function useBlogs() {
   const [blogs, setBlogs] = useState<BlogSummary[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null); // null = "New blog" form
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [blog, setBlog] = useState<Blog | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false); // an action request is in flight
+  const [pending, setPending] = useState(false);
 
-  // Keep the list in step with whatever we just learned about one blog.
   const remember = useCallback((b: Blog) => {
     setBlog(b);
     setBlogs((list) => [toSummary(b), ...list.filter((s) => s.id !== b.id)]);
@@ -55,7 +49,6 @@ export function useBlogs() {
   const current = blog && blog.id === activeId ? blog : null;
   const working = current !== null && BUSY_STATUSES.includes(current.status);
 
-  // Load the open blog; keep polling while it is busy. Re-runs when it starts/stops working.
   useEffect(() => {
     if (!activeId) return;
     const ctrl = new AbortController();
@@ -77,7 +70,6 @@ export function useBlogs() {
     };
   }, [activeId, working]);
 
-  /** Run an action; show its error instead of throwing. Returns whether it worked. */
   const run = useCallback(
     async (action: () => Promise<Blog | void>): Promise<boolean> => {
       setPending(true);

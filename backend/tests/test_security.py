@@ -22,9 +22,6 @@ def client_for(application: FastAPI) -> AsyncClient:
     return AsyncClient(transport=ASGITransport(app=application), base_url="http://test")
 
 
-# ---------- startup validation ----------
-
-
 def test_production_with_safe_settings_starts() -> None:
     Settings(_env_file=None, **PROD_OK)  # type: ignore[call-arg]
 
@@ -46,9 +43,6 @@ def test_production_refuses_insecure_defaults(override: dict[str, object], messa
 def test_database_url_is_hidden_in_repr() -> None:
     settings = Settings(_env_file=None, **PROD_OK)  # type: ignore[call-arg]
     assert "strong" not in repr(settings)
-
-
-# ---------- headers & CORS ----------
 
 
 async def test_security_headers_present() -> None:
@@ -74,9 +68,6 @@ async def test_cors_preflight_allows_configured_origin() -> None:
         resp = await client.options("/health", headers=headers)
     assert resp.status_code == 200
     assert resp.headers["access-control-allow-origin"] == "http://localhost:5173"
-
-
-# ---------- body size limit ----------
 
 
 def _echo_app(limit: int) -> FastAPI:

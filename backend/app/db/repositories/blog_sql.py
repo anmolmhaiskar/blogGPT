@@ -48,8 +48,6 @@ def _to_image(row: BlogImageRow) -> BlogImage:
 
 
 def _to_blog(row: BlogRow, images: list[BlogImage]) -> Blog:
-    # model_validate checks the stored JSON on the way out, so bad data fails loudly here
-    # instead of reaching the LLM or the UI.
     return Blog(
         id=row.id,
         topic=row.topic,
@@ -101,7 +99,6 @@ class SqlBlogRepository:
 
     async def list_blogs(self) -> list[BlogSummary]:
         async with self._sessions() as session:
-            # Select only the small columns: the list never loads content_md.
             rows = await session.execute(
                 select(
                     BlogRow.id, BlogRow.topic, BlogRow.title, BlogRow.status, BlogRow.updated_at
@@ -123,8 +120,6 @@ class SqlBlogRepository:
             row = await session.get(BlogRow, blog_id)
             if row is None:
                 return None
-            # A second simple query instead of an ORM relationship: easy to read, and it
-            # maps straight onto the dataclass.
             image_rows = await session.scalars(
                 select(BlogImageRow)
                 .where(BlogImageRow.blog_id == blog_id)
@@ -166,8 +161,6 @@ class SqlBlogRepository:
         values["updated_at"] = utcnow()
         statement = update(BlogRow).where(BlogRow.id == blog_id)
         if expected_status is not None:
-            # Compare-and-set: the status check and the change happen in ONE statement,
-            # so two concurrent requests can't both win. Plain UPDATE ... WHERE: portable.
             statement = statement.where(BlogRow.status == expected_status)
 
         async with self._sessions() as session, session.begin():
@@ -176,11 +169,11 @@ class SqlBlogRepository:
                 current = await session.scalar(select(BlogRow.status).where(BlogRow.id == blog_id))
                 if current is None:
                     raise BlogNotFoundError(blog_id)
-                assert expected_status is not None  # only a status mismatch gets here
+                assert expected_status is not None
                 raise BlogStateConflictError(blog_id, expected_status, current)
 
         blog = await self.get_blog(blog_id)
-        if blog is None:  # deleted between the update and the read
+        if blog is None:
             raise BlogNotFoundError(blog_id)
         return blog
 
@@ -208,7 +201,6 @@ class SqlBlogRepository:
             row = await session.get(BlogRow, blog_id)
             if row is None:
                 return False
-            # Explicit delete as well as ON DELETE CASCADE: same behaviour on every database.
             await session.execute(delete(BlogImageRow).where(BlogImageRow.blog_id == blog_id))
             await session.delete(row)
         return True
